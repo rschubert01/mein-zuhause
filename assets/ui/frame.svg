@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <!-- Fensterrahmen für border-image (Slice 32): dunkles Eisen mit Gravur, silberne Filigran-Ecken, rosa Edelsteine.
+       Band 1–12 liegt außerhalb des Fensters (border-image-outset 12/32 der Breite), die Ornamente darüber. -->
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f1ebf7"/><stop offset=".45" stop-color="#9d94aa"/><stop offset="1" stop-color="#4a4352"/>
+    </linearGradient>
+    <radialGradient id="gem" cx=".36" cy=".32" r=".75">
+      <stop offset="0" stop-color="#fff2fb"/><stop offset=".3" stop-color="#ff86d2"/><stop offset=".75" stop-color="#a1307f"/><stop offset="1" stop-color="#3f0d36"/>
+    </radialGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="1.3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <g id="corner">
+      <!-- Filigran-Schnörkel entlang beider Kanten -->
+      <g fill="none" stroke="#1a161e" stroke-width="3" stroke-linecap="round">
+        <path d="M13 13 C 19 13, 27 13, 28 19 C 29 24, 23 26, 21.5 22.5 C 20.5 20, 23 18.6, 24.4 20.4"/>
+        <path d="M13 13 C 13 19, 13 27, 19 28 C 24 29, 26 23, 22.5 21.5 C 20 20.5, 18.6 23, 20.4 24.4"/>
+        <path d="M28 19 C 29 16.5, 30.5 15.5, 33 15.5"/>
+        <path d="M19 28 C 16.5 29, 15.5 30.5, 15.5 33"/>
+      </g>
+      <g fill="none" stroke="url(#silver)" stroke-width="1.5" stroke-linecap="round">
+        <path d="M13 13 C 19 13, 27 13, 28 19 C 29 24, 23 26, 21.5 22.5 C 20.5 20, 23 18.6, 24.4 20.4"/>
+        <path d="M13 13 C 13 19, 13 27, 19 28 C 24 29, 26 23, 22.5 21.5 C 20 20.5, 18.6 23, 20.4 24.4"/>
+        <path d="M28 19 C 29 16.5, 30.5 15.5, 33 15.5"/>
+        <path d="M19 28 C 16.5 29, 15.5 30.5, 15.5 33"/>
+        <path d="M14 14 L 18.5 18.5" stroke-width="2.2"/>
+      </g>
+      <!-- Blättchen -->
+      <path d="M17 13.2 C 19 10.8, 22 11, 23 13.2 C 21 14.6, 19 14.6, 17 13.2 Z" fill="url(#silver)" stroke="#1a161e" stroke-width=".5"/>
+      <path d="M13.2 17 C 10.8 19, 11 22, 13.2 23 C 14.6 21, 14.6 19, 13.2 17 Z" fill="url(#silver)" stroke="#1a161e" stroke-width=".5"/>
+      <!-- Eck-Medaillon mit rosa Stein -->
+      <circle cx="8" cy="8" r="8.2" fill="#141117"/>
+      <circle cx="8" cy="8" r="7.2" fill="url(#silver)"/>
+      <circle cx="8" cy="8" r="5.2" fill="#231e28"/>
+      <circle cx="8" cy="8" r="4.2" fill="url(#gem)" filter="url(#glow)"/>
+      <circle cx="6.6" cy="6.6" r="1.1" fill="#fff" opacity=".85"/>
+      <!-- kleine Steine in den Schnörkeln -->
+      <circle cx="23.2" cy="21.4" r="1.5" fill="url(#gem)" filter="url(#glow)"/>
+      <circle cx="21.4" cy="23.2" r="1.5" fill="url(#gem)" filter="url(#glow)"/>
+    </g>
+  </defs>
+
+  <!-- Eisenband mit Fasen und Gravurlinie -->
+  <path fill-rule="evenodd" fill="#221e27" d="M1 1H95V95H1Z M12 12V84H84V12Z"/>
+  <rect x="1.5" y="1.5" width="93" height="93" fill="none" stroke="#8d859a" stroke-width="1"/>
+  <rect x="3.2" y="3.2" width="89.6" height="89.6" fill="none" stroke="#3d3745" stroke-width="1.6"/>
+  <rect x="6.5" y="6.5" width="83" height="83" fill="none" stroke="#0e0c11" stroke-width="1.4"/>
+  <rect x="7.6" y="7.6" width="80.8" height="80.8" fill="none" stroke="#5a5266" stroke-width=".8"/>
+  <rect x="11.3" y="11.3" width="73.4" height="73.4" fill="none" stroke="#a49bb2" stroke-width="1"/>
+  <rect x="12.4" y="12.4" width="71.2" height="71.2" fill="none" stroke="#0b090d" stroke-width="1.2"/>
+
+  <!-- leuchtende Innenlinie (rosa/lila) -->
+  <g fill="none" stroke="#e08ad6" stroke-width="1" opacity=".9" filter="url(#glow)">
+    <path d="M30 15.5H66 M30 80.5H66 M15.5 30V66 M80.5 30V66"/>
+  </g>
+
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(96 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 96) scale(1 -1)"/>
+  <use href="#corner" transform="translate(96 96) scale(-1 -1)"/>
+</svg>

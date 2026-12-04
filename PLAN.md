@@ -1,0 +1,121 @@
+# Mein Zuhause – Spielplan
+
+Browser-Spiel (Three.js), Ego-Perspektive, Lebenssimulation à la „Haus einrichten“.
+Starten: `./serve.sh` → http://localhost:8080
+
+## Festgelegte Entscheidungen
+
+- **Plattform:** Browser, PC mit Maus + Tastatur. Three.js liegt lokal in `vendor/` (kein Internet nötig).
+- **Steuerung:** Maus = umschauen, WASD = laufen, Shift = rennen, Leertaste = springen,
+  Linksklick = anklicken/verlegen/aufstellen/kaufen, `I` = Inventar, `Q`/`E`/Mausrad = drehen,
+  `Entf` = Möbel zurück ins Inventar, Rechtsklick/`X` = fertig, `R` = zurück zum Startpunkt.
+- **Grafik:** Low-Poly-Formen, aber **detaillierte Texturen** (prozedural erzeugt).
+  Ausnahme **Spielfigur**: realistisches 3D-Modell (MakeHuman/MPFB), keine Grundformen.
+- **Kein Geld**, aber **Mengen zählen**: Artikel haben eine Abdeckung, z. B. „Reicht für ¼ Raum“.
+- **Mengen-Regel (Annahme):** 1 Boden-Einheit = 1 Viertel eines Raums, egal wie groß der Raum ist.
+  Packungen decken 1 oder 2 Viertel ab (Teppichboden-Rolle = ½ Raum). Wandfarbe-Eimer = 2 Wände,
+  Tapetenrolle = 1 Wand. Überdecken eines Belags verbraucht neu, der alte ist dann weg.
+- **Haus Nr. 24** (`src/house.js`, Räume in `src/interior.js`): zwei Etagen.
+  - **Erdgeschoss:** Küche, Diele, Gästebad, verwinkeltes Arbeitszimmer (alle nur über die Diele),
+    großes Wohnzimmer (L-förmig) mit geschwungener Holztreppe an der linken Außenwand (Eichenstufen,
+    Geländer ganz aus Nussbaum mit Volute), Esszimmer mit großem dreiflügeligem Fenster, erreichbar
+    durch einen 2,5 m breiten Stuck-Korbbogen (Pilaster, Kämpfergesims, Schlussstein; dort lässt sich
+    keine Tür einbauen: Öffnung mit `arch`, `interior: false`; die Bogenzwickel gehören zur
+    Wandfläche), kleiner Wintergarten (Halbrund, feine goldene Sprossen, Glasdach mit Laterne und Kupferhaube).
+  - **Obergeschoss:** Flur mit Galerie am Treppenloch (Fenster ins Treppenhaus), Bibliothek mit
+    großem Leseerker (2,8 × 1,2 m, `ERKER` in interior.js) und gemauerter U-Erkerbank, Atelier,
+    Pflanzenzimmer (vier Fenster), Bad mit Spiegel, Schlafzimmer mit geräumiger Nische hinter dem
+    Treppenloch, Ankleide (vom Schlafzimmer aus); alle anderen Räume gehen vom Flur ab.
+  - Räume dürfen aus mehreren Rechtecken bestehen. Wand- und Deckenflächen werden automatisch
+    berechnet (Decken streichbar, `kind: 'ceiling'`), Bodenflächen sind vier Stück pro Raum.
+    Die Erkerbank ist eine eigene Wandfläche und zugleich Ablage. Standard-Deckenlampen stehen in
+    `world.lamps` (austauschbar).
+  - Außenwände 30 cm (tiefe Leibungen), Innenwände 12 cm. Fenster mit breiten Rahmen, Flügeln, Sprossen und Oberlicht; innen breite
+    Marmor-Fensterbänke, die 18 cm in den Raum ragen und auf die man Deko stellt.
+  - **Türen** kauft man im Baumarkt (10 Modelle × 10 Farben) und baut sie in die Innentüröffnungen
+    ein. Sie gehen beim Davorstehen auf.
+  - Bei Grundriss-Änderungen `HOUSE_VERSION` in `inventory.js` erhöhen: Dann kommt alles zurück
+    ins Inventar.
+- **Hausdesign:** Altbarock – gedeckter Altrosa-Putz, cremefarbener Stuck (Ecklisenen, Gesimse, Faschen, Verdachungen),
+  Mansarddach mit Gauben, Erker mit Kupferhaube über dem Portal, grüne Flügeltür, Hausnummer 24, brauner Holzzaun.
+  Im Haus werden keine Artikelnamen eingeblendet und Flächen nicht hervorgehoben (nur im Verlegemodus).
+- **Spielfigur:** Frau, blonde lange Haare, braune Augen, weißes T-Shirt, weite Jeans, Sneaker.
+  Sichtbar in allen Spiegeln und als Schatten. Datei `assets/avatar/woman.glb`,
+  Credits (CC-BY-Pflicht!) in `assets/avatar/CREDITS.md` und im Pausemenü. Bauskripte in
+  `assets/avatar/build-scripts/` (Blender + MPFB). Charaktermenü später.
+- **Katalog** (`src/products.js`): ~180 Artikel / 500+ Varianten, ausbaubar auf Hunderte.
+  Viele feminine Designs (Blumen, Damast, Toile, Rosé, Samt, Gold) und **Dark Academia**
+  (dunkles Holz, Schottenkaro, Botanik dunkel, Samt Grün/Bordeaux, Chesterfield, Bankerlampe, Globus).
+  Möbel/Deko mit **Farbauswahl** (Holz, Lack Weiß/Schwarz/Pastell, Samt, Leder, Messing/Gold …).
+  Muster in `src/patterns.js`, 3D-Modelle in `src/models.js`.
+- **Aufstellen** (`src/placement.js`): Möbel auf den Boden (nicht in Wände/andere Möbel;
+  auf eine Wand zielen = davor stellen), Teppiche flach darunter, Deko/Lampen/Kissen auf Möbel
+  (wandern beim Verschieben mit), Bilder/Spiegel/Uhren an die Wand, Gardinenstangen rasten am
+  Fenster ein, **Vorhänge nur an einer Gardinenstange** (max. zwei pro Stange, wandern mit).
+  **Stühle lassen sich unter Tische schieben** (rasten an der Tischkante ein).
+  Kollision kulant nach echter Form in 20-cm-Schichten (Lampenschirm darf über die Kommode ragen).
+  **Deckenleuchten** (`place: 'ceiling'`) ersetzen die Standardlampe des Raums (Licht wandert mit),
+  Hängedeko ohne Licht hängt frei an der Decke. Decken lassen sich streichen/tapezieren.
+  Spiegel spiegeln echt mit Spielfigur – aber immer nur **einer**: der nächste, mittig im Blick
+  (die anderen glänzen silbrig). Gilt auch für den Spiegelsalon im Baumarkt.
+- **Stadt:** Hauptstraße, Lindenallee, Rosenweg, Gartenstraße, Marktstraße als Innenstadt: Ladenzeilen
+  (nicht begehbar) mit Schaufenstern, Markisen und Schildern (Café, Buchhandlung, Blumenladen, Bäckerei,
+  Boutique, Apotheke …; alles in einer Atlas-Textur), Kopfsteinpflaster, Laternen, Litfaßsäulen, Bänke.
+  Unser Haus behält Garten und Zaun. Baumarkt **BAUWELT** an der Hauptstraße (ca. 130 m vom Haus),
+  gegenüber von Haus Nr. 24 der begehbare **Pflanzenladen „Blattwerk“** in der Häuserzeile (statt Gartencenter).
+- **Baumarkt:** Markenfarbe **Ziegelrot** `#c8352a` (Grün ist für den Pflanzenladen reserviert), Klinkerfassade
+  mit Sandstein, Markisen und Giebelschild (`src/storefacade.js`). **Jedes Produkt steht nur einmal da,
+  die Farbe wählt man im Produktfenster.** Pfeile am Boden: rot, ruhig, bleiben bis Artikel angeklickt,
+  Markt verlassen oder Lena neu gefragt. Zwei Geschosse (Erdgeschoss-Aufbau in `src/storehall.js`):
+  - **Erdgeschoss** (Decke 4,6 m): 8 Gänge mit Hängeschildern, niedrigere Schwerlastregale
+    (Atlas-Texturen für Leistung), Spiegel-/Bilderwand, Musterfenster mit Gardinen, aufgehängte
+    Teppiche, Kassen, Info-Theke mit **Lena**.
+  - **Treppe** (`STAIR` in `src/store.js`): breit, Eichenstufen, weinroter Läufer, Glasgeländer,
+    Messing-Handlauf, Podest auf halber Höhe.
+  - **1. OG „Wohnwelten“** (`src/showroom.js`): eingerichtete Kojen (Wohnzimmer, Schlafzimmer,
+    Esszimmer, Arbeitszimmer, Küche, Bad & Ankleide, Diele), jede mit Tapete + Boden aus dem
+    Sortiment, Teppich, Deko, Bildern. **Jedes Möbel steht in jeder Farbe** irgendwo; was in keine
+    Koje passt, steht auf runden Podesten. Angewinkelte Bodenschilder vor jedem Möbel.
+    Leistung: alle Modelle pro Material zusammengefasst, Anklicken über unsichtbare Kästen.
+  Artikel anklicken → Produktfenster (angeklickte Farbe vorausgewählt, Menge) → „Mitnehmen“.
+- **Angestellte Lena** (`src/employee.js`): gleiches realistisches Modell wie die Spielfigur
+  (brünett, oranges Shirt), begrüßt, Sprechblase, Klick → Suchfenster (Synonyme, Farben,
+  Umlaute egal). Artikel wählen → **gelbe Pfeile am Boden** (`src/guide.js`, A*-Wegfindung in
+  `src/nav.js`, über beide Geschosse inkl. Treppe) + Ring/Markierung am Ziel. `X` beendet.
+- **Pflanzenladen „Blattwerk“** (`src/plantshop.js`, Sortiment `src/plants.js`): vergrößertes Ladengeschäft an der
+  Hauptstraße direkt gegenüber vom Gartentor (x −7,5…7,5, z 27…40), Flaschengrün mit Gold, Markisen salbei/creme,
+  Schild + Nasenschild, offene Flügeltür, Kreidetafel, Pflanzen vor der Tür. Innen warm und vollgestellt:
+  Wandregal Aronstabgewächse, Topfregal, Erde & Substrate (Säcke + Gläser), Schaufenster-Treppen, vier Tische,
+  runde Etagere, Raritäten-Vitrine (Gewächshausschrank), Dschungel-Ecke mit großen Pflanzen, Hängepflanzen an
+  Haken, Apothekerschrank mit Dünger/Gießkannen, Kasse mit Verkäuferin **Flora** (begrüßt, gibt per Klick Pflegetipps).
+  - **Sortiment** (Kategorie „Pflanzen“, nur Zimmerpflanzen, alle echt mit botanischem + deutschem Namen):
+    13 Alocasia, 9 Anthurium, 8 Monstera, 11 Philodendron, Calatheas & Maranten, weitere Zimmerpflanzen,
+    Hängepflanzen (Ampel, `place: 'ceiling'`), große Pflanzen (`floor`), Kakteen & Sukkulenten, Farne,
+    Orchideen & Luftpflanzen; dazu Töpfe (viele Größen/Formen/Muster, Ampeln), Erde & Substrate (Blumenerde, PON,
+    mineralisch, Pinienrinde, Perlite, Wurmhumus, Aroid-Mix, Kokos, Sphagnum, Blähton …), Dünger, Gießkannen.
+    **Varianten der Pflanzen = Töpfe** (im Produktfenster heißt die Auswahl „Topf“).
+  - Produkte stehen **nicht in PRODUCTS** (sonst stellt das Möbelhaus sie aus), sondern werden in products.js
+    nur in `byId` eingehängt (Inventar, Aufstellen, Speichern funktionieren normal).
+  - **Modelle:** Blätter sind gemalte Canvas-Texturen in einem gemeinsamen Blatt-Atlas (Alpha-Test) auf gebogenen
+    Flächen – artspezifische Blattformen, Adern, Panaschierungen. Alles pro Material zusammengefasst (`Bake`):
+    der ganze Laden hat ~15 Draw-Calls für alle Pflanzen; angeklickt wird über unsichtbare Kästen.
+  - Jedes Produkt steht einmal mit Etikett da; freie Plätze füllen weitere Exemplare passender Ware (ebenfalls
+    anklickbar, ohne Etikett), damit es voll und üppig aussieht.
+  - **Pflanzenblatt:** Beim Anklicken öffnet sich neben dem Produktfenster ein altes Pergament (Herkunft, Licht,
+    Gießen, Luftfeuchte, Substrat, Temperatur, Besonderheiten, Giftigkeit + Blattskizze); bei Erde/Dünger
+    „Was ist das? / Wofür? / Tipp“. Schließen mit Esc, X oder ✕.
+- **Spielmodus:** freies Spiel, keine Aufgaben. **Speichern:** automatisch im Browser.
+
+## Meilensteine
+
+| #  | Inhalt | Status |
+|----|--------|--------|
+| M1 | Landschaft, Bewegung, Kollision, Haus mit Garten, Straße | ✅ fertig |
+| M2 | Haus innen (Räume), Böden/Wände anklickbar, Spiegel mit Spielfigur | ✅ fertig |
+| M3 | Inventar mit Bildern + Mengen; Boden viertelweise verlegen, Tapete/Farbe; Speichern | ✅ fertig |
+| M4 | Stadt + Baumarkt (Halle, Gänge, Schilder, volle Regale), Artikel kaufen; großer Katalog; Möbel/Deko/Gardinen/Teppiche/Spiegel aufstellen; realistische Spielfigur | ✅ fertig |
+| M5b | Feedback: Haus (Treppe im Wohnzimmer, Erkerbank, Pflanzenzimmer, gedeckte Farben), Innenstadt, Baumarkt neu (Fassade, blickdichte Regale, Galerie, Teppichstangen, Spiegelsalon, Mittelgang, ein Exemplar pro Produkt), Sortiment ~250 Objekte/3000 Farben, Deckenleuchten, Decken streichen, Spiegel-Leistung, Gang + Kleidung der Figur | ✅ fertig zum Testen |
+| M5 | Angestellte an der Info-Theke mit Suchleiste + Pfeile am Boden zum Regal; Feedback M4: Baumarkt mit 1. OG + Treppe, Wohnkojen mit allen Farben, Orange statt Grün, Spiegel/Gardinen/Stühle, mehr Möbel/Spiegel/Deko | ✅ fertig zum Testen |
+| M6 | Pflanzenladen „Blattwerk“ an der Hauptstraße (echte Zimmerpflanzen mit Pflanzenblatt, Töpfe, Erde & Substrate, Dünger, Gießkannen, Verkäuferin); Pflanzen im Haus aufstellen | ✅ fertig zum Testen |
+| M7 | Deckenleuchten (echtes Licht), mehr Möbel, Küchen-/Badausstattung, Feinschliff Aufstellen | offen |
+| M8+| Stadt erweitern, Obergeschoss, Charaktermenü … | offen |
