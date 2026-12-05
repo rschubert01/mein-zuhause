@@ -280,7 +280,6 @@ const mpUI = new MultiplayerUI({
       scene.remove(avatar.root);
       scene.add(next.root);
       avatar = next;
-      window.game.avatar = next;
     },
     started: () => { startBtn.hidden = false; startBtn.textContent = 'Losspielen'; },
   },
@@ -348,4 +347,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // für Tests/Debugging
-window.game = { saves, savesUI, game, actions, net, remotes, mpUI, scene, camera, player, world, renderer, avatar, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };
+window.game = { saves, savesUI, game, actions, net, remotes, mpUI, scene, camera, player, world, renderer, get avatar() { return avatar; }, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };

@@ -145,12 +145,12 @@
     #save-msg { min-height: 20px; color: #ff9bb8; font: italic 500 15px var(--f-text); }
 
     /* ------------------------------------------------------------ Mehrspieler */
-    #mp-line[hidden], #guest-line[hidden], #mp-active[hidden], #mp-setup[hidden], #players[hidden], #lost-wait[hidden] { display: none; }
-    #mp-line, #guest-line { margin-top: 4px; font-size: 17px; color: var(--ink-dim); }
-    #guest-line b, #mp-line b { color: var(--rose); text-shadow: var(--glow-soft); }
-    #mp-line button.link, #guest-line button.link { padding: 0; font-size: 16px; }
-    #invite, #join, #lost { width: min(560px, calc(100vw - 72px)); box-sizing: border-box; }
-    #invite h2, #join h2, #lost h2 { margin: 0; font: 400 50px/1.1 var(--f-script); color: var(--rose); text-shadow: var(--glow), 0 2px 3px #000; }
+    #mp-line[hidden], #guest-line[hidden], #outfit-line[hidden], #mp-active[hidden], #mp-setup[hidden], #players[hidden], #lost-wait[hidden] { display: none; }
+    #mp-line, #guest-line, #outfit-line { margin-top: 4px; font-size: 17px; color: var(--ink-dim); }
+    #guest-line b, #mp-line b, #outfit-line b { color: var(--rose); text-shadow: var(--glow-soft); }
+    #mp-line button.link, #guest-line button.link, #outfit-line button.link { padding: 0; font-size: 16px; }
+    #invite, #join, #lost, #outfit { width: min(560px, calc(100vw - 72px)); box-sizing: border-box; }
+    #invite h2, #join h2, #lost h2, #outfit h2 { margin: 0; font: 400 50px/1.1 var(--f-script); color: var(--rose); text-shadow: var(--glow), 0 2px 3px #000; }
     .mp-text { margin: 0 0 12px; color: var(--ink-dim); font-size: 17px; }
     .mp-text b { color: var(--rose); }
     .mp-field { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 0 0 14px; }
@@ -169,12 +169,12 @@
     .mp-people { list-style: none; padding: 0; margin: 6px 0 10px; color: var(--ink); }
     .mp-people li { padding: 2px 0; }
     .mp-people li small { color: var(--ink-faint); font-style: italic; }
-    #join-outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 14px; }
-    #join-outfits button {
+    .outfit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 14px; }
+    .outfit-grid button {
       display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; font: 700 13px var(--f-deco); letter-spacing: 0.03em;
     }
-    #join-outfits button.active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 0 2px var(--pink), 0 0 0 3px var(--iron), 0 0 16px rgba(255, 100, 210, 0.6); color: #fff; }
-    #join-outfits .sws { display: flex; gap: 3px; }
+    .outfit-grid button.active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 0 2px var(--pink), 0 0 0 3px var(--iron), 0 0 16px rgba(255, 100, 210, 0.6); color: #fff; }
+    .outfit-grid .sws { display: flex; gap: 3px; }
     .sw { display: inline-block; width: 18px; height: 26px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
     #players {
       position: fixed; right: 16px; top: 16px; pointer-events: none; padding: 6px 12px; text-align: right;
@@ -407,10 +407,17 @@
       <div class="divider"></div>
       <p class="mp-text">Haus-Code <b id="join-code"></b>. Wie heißt du, und was ziehst du an?</p>
       <div class="mp-field"><label for="join-name">Dein Name</label><input id="join-name" class="mp-input" maxlength="24" autocomplete="off"></div>
-      <div id="join-outfits"></div>
+      <div id="join-outfits" class="outfit-grid"></div>
       <button id="join-go" class="ornate">Beitreten</button>
       <div class="mp-status" id="join-status"></div>
       <div><button id="join-alone" class="link">Lieber allein in meinem eigenen Haus spielen</button></div>
+    </div>
+    <div id="outfit" class="panel frame" hidden>
+      <h2>Dein Outfit</h2>
+      <div class="divider"></div>
+      <p class="mp-text">So sehen dich die anderen – und du dich selbst im Spiegel.</p>
+      <div id="outfit-grid" class="outfit-grid"></div>
+      <button id="outfit-done" class="ornate">Fertig</button>
     </div>
     <div id="lost" class="panel frame" hidden>
       <h2 id="lost-title">Verbindung weg</h2>
@@ -438,6 +445,7 @@
       <button id="start" class="ornate" hidden>Losspielen</button>
       <div id="save-line" hidden>Spielstand: <b id="save-name"></b> · <button id="save-manage" class="link">wechseln / neu</button></div>
       <div id="mp-line" hidden><span id="mp-line-text"></span><button id="mp-invite" class="link">Freunde einladen</button></div>
+      <div id="outfit-line" hidden>Outfit: <b id="outfit-name"></b> · <button id="outfit-change" class="link">ändern</button></div>
       <div id="guest-line" hidden>Zu Gast bei <b id="guest-host"></b> · <button id="guest-leave" class="link">Spiel verlassen</button></div>
       <div id="error"></div>
       <div class="credits">Spielfigur erstellt mit MakeHuman/MPFB (CC0). „Daisy Hair“ und „Gored Elephant Pants“ von Elvaerwyn,

@@ -4,12 +4,28 @@ import { cleanName, inviteLink, newRoomCode, loadProfile, saveProfile } from './
 import { OUTFITS, outfitById, outfitSwatch } from './outfits.js';
 
 const $ = (id) => document.getElementById(id);
-const PANELS = ['menu', 'saves', 'invite', 'join', 'lost'];
+const PANELS = ['menu', 'saves', 'invite', 'join', 'lost', 'outfit'];
 const HOSTING_KEY = 'mein-zuhause-einladung';   // sessionStorage: Einladung nach Neuladen fortsetzen
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function showPanel(id) {
   for (const p of PANELS) $(p).hidden = p !== id;
+}
+
+// Auswahl-Kacheln für Outfits; onPick(id)
+function outfitGrid(box, current, onPick) {
+  box.replaceChildren();
+  for (const o of OUTFITS) {
+    const b = document.createElement('button');
+    b.dataset.id = o.id;
+    b.innerHTML = `<span class="sws">${outfitSwatch(o)}</span>${esc(o.name)}`;
+    b.classList.toggle('active', o.id === current);
+    b.addEventListener('click', () => {
+      for (const c of box.children) c.classList.toggle('active', c === b);
+      onPick(o.id);
+    });
+    box.append(b);
+  }
 }
 
 export class MultiplayerUI {
@@ -34,8 +50,32 @@ export class MultiplayerUI {
     };
   }
 
+  // ================================================================ eigenes Outfit (allein oder als Gastgeberin)
+  initOutfit() {
+    $('outfit-line').hidden = false;
+    this.outfit = outfitById(this.profile.outfit)?.id || 'original';
+    $('outfit-name').textContent = outfitById(this.outfit).name;
+    $('outfit-change').addEventListener('click', () => {
+      outfitGrid($('outfit-grid'), this.outfit, (id) => this.setOutfit(id));
+      showPanel('outfit');
+    });
+    $('outfit-done').addEventListener('click', () => showPanel('menu'));
+    if (this.outfit !== 'original') this.hooks.onOutfit?.(outfitById(this.outfit));
+  }
+
+  async setOutfit(id) {
+    if (id === this.outfit) return;
+    this.outfit = id;
+    this.profile.outfit = id;
+    saveProfile(this.profile);
+    $('outfit-name').textContent = outfitById(id).name;
+    await this.hooks.onOutfit?.(outfitById(id));
+    this.net.setOutfit(id);
+  }
+
   // ================================================================ Gastgeberin
   initHost() {
+    this.initOutfit();
     $('mp-line').hidden = false;
     $('mp-invite').addEventListener('click', () => this.openInvite());
     $('mp-back').addEventListener('click', () => showPanel('menu'));
@@ -78,7 +118,7 @@ export class MultiplayerUI {
     if (!name) { $('mp-name').focus(); $('mp-name').placeholder = 'Wie sollen dich die anderen sehen?'; return; }
     this.profile.name = name;
     saveProfile(this.profile);
-    this.net.host(this.roomCode(), { name }, { houseName: this.saves.find(this.slot).name });
+    this.net.host(this.roomCode(), { name, outfit: this.outfit === 'original' ? null : this.outfit }, { houseName: this.saves.find(this.slot).name });
     try { sessionStorage.setItem(HOSTING_KEY, this.slot); } catch { /* egal */ }
     this.showHostState();
     this.updateLine();
@@ -125,22 +165,10 @@ export class MultiplayerUI {
     $('lost-leave').addEventListener('click', () => this.leave());
     $('lost-wait').addEventListener('click', () => showPanel('menu'));
     this.code = code;
-    this.outfit = outfitById(this.profile.outfit)?.id || OUTFITS[0].id;
-    const box = $('join-outfits');
-    for (const o of OUTFITS) {
-      const b = document.createElement('button');
-      b.dataset.id = o.id;
-      b.innerHTML = `<span class="sws">${outfitSwatch(o)}</span>${esc(o.name)}`;
-      b.addEventListener('click', () => { this.outfit = o.id; this.markOutfit(); });
-      box.append(b);
-    }
-    this.markOutfit();
+    this.outfit = outfitById(this.profile.outfit)?.id || 'kirschbluete';
+    outfitGrid($('join-outfits'), this.outfit, (id) => { this.outfit = id; });
     showPanel('join');
     setTimeout(() => $('join-name').focus(), 50);
-  }
-
-  markOutfit() {
-    for (const b of $('join-outfits').children) b.classList.toggle('active', b.dataset.id === this.outfit);
   }
 
   async join() {

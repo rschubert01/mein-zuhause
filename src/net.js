@@ -199,7 +199,13 @@ export class Net {
   }
 
   fullList() {
-    return [{ peerId: this.selfPeer, id: ME, name: this.me.name, outfit: null, host: true }, ...this.playerList()];
+    return [{ peerId: this.selfPeer, id: ME, name: this.me.name, outfit: this.me.outfit || null, host: true }, ...this.playerList()];
+  }
+  // eigenes Outfit gewechselt (Gastgeberin): allen neu mitteilen
+  setOutfit(id) {
+    if (!this.me) return;
+    this.me.outfit = id === 'original' ? null : id;
+    if (this.role === 'host' && this.room) this.sendPlayers();
   }
   sendPlayers() {
     this.hooks.onPlayers?.(this.fullList());
