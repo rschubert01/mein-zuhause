@@ -3,6 +3,7 @@
 // createFigure() wird auch für andere Personen (z. B. die Angestellte im Baumarkt) verwendet.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { applyOutfit } from './outfits.js';
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
 
@@ -78,8 +79,10 @@ export function handPose(pose, side, mode = 'relax') {
 }
 export function relaxHands(pose) { handPose(pose, 'l'); handPose(pose, 'r'); }
 
-export async function createAvatar() {
+// outfit (outfits.js): für Mitspielerinnen; ohne Outfit die eigene Figur im Originallook
+export async function createAvatar({ outfit = null } = {}) {
   const { root, model, bones, pose, poseM, mats } = await createFigure();
+  if (outfit) applyOutfit(model, outfit);
   relaxHands(pose);                    // Hände bleiben dauerhaft locker
 
   let swing = 0, t = 0;
