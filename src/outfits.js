@@ -2,9 +2,19 @@
 // Samt-, Perlmutt- und Metallic-Stoffe. Die Original-Texturen werden in Graustufen umgerechnet und neu
 // eingefärbt, so bleiben Strähnen, Falten und Stoffstruktur erhalten.
 import * as THREE from 'three';
+import { addAccessories } from './accessories.js';
 
 // hair: [Ansatz, Spitzen] · shirt: { color, print?, ink?, iridescence? } · pants: { color, sheen?, tartan? } · shoes: { color, metal? }
+// Fehlt ein Teil (null), bleibt es wie im Original. extras: Accessoires aus accessories.js
 export const OUTFITS = [
+  { id: 'original', name: 'Original', hair: null, shirt: null, pants: null, shoes: null },
+  {
+    id: 'goth', name: 'Goth',
+    hair: null, shirt: null,
+    pants: { color: '#26262c' },
+    shoes: { color: '#1b1b1e' },
+    extras: ['belt', 'chains', 'choker', 'cuffs'],
+  },
   {
     id: 'kirschbluete', name: 'Kirschblüte',
     hair: ['#4a2c22', '#f4a6c8'],
@@ -42,6 +52,8 @@ export const OUTFITS = [
   },
 ];
 export const outfitById = (id) => OUTFITS.find((o) => o.id === id) || null;
+// Farben des Originals (für die Vorschau-Farbfelder)
+const BASE = { hair: ['#8a6a3c', '#d9bd84'], shirt: '#f4f2ee', pants: '#5d7ca8', shoes: '#f2f2f2' };
 
 // ---------------------------------------------------------------- Texturen
 const SIZE = 1024;
@@ -146,32 +158,46 @@ function pantsPaint(p) {
   };
 }
 
-// Outfit auf eine Figur aus createFigure() anwenden (eigene Materialien pro Figur)
+// Outfit auf eine Figur aus createFigure() anwenden (eigene Materialien pro Figur, Ruhestellung).
+// Liefert die Materialien der Accessoires (die eigene Figur muss sie in der Ich-Sicht mit ausblenden).
 export function applyOutfit(model, outfit) {
+  const extra = [];
+  if (outfit.extras?.length) {
+    const before = new Set();
+    model.traverse((o) => { if (o.isMesh) before.add(o); });
+    addAccessories(model, outfit.extras);
+    model.traverse((o) => { if (o.isMesh && !before.has(o)) extra.push(o.material); });
+  }
   model.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material;
     if (!m.map) return;
     const img = m.map.image;
     if (o.name === 'Hair') {
+      if (!outfit.hair) return;
       m.map = texture(shade(img, hairPaint(outfit.hair), 1.2), m.map);
     } else if (o.name === 'Tshirt') {
+      if (!outfit.shirt) return;
       m.map = texture(shade(img, shirtPaint(outfit.shirt), 0), m.map);
       if (outfit.shirt.iridescence) { m.iridescence = 1; m.iridescenceIOR = 1.6; m.iridescenceThicknessRange = [180, 520]; m.roughness = 0.45; }
     } else if (o.name === 'Jeans') {
+      if (!outfit.pants) return;
       m.map = texture(shade(img, pantsPaint(outfit.pants), 0.8), m.map);
       if (outfit.pants.sheen) { m.sheen = 1; m.sheenColor = new THREE.Color(outfit.pants.sheen); m.sheenRoughness = 0.35; }
     } else if (o.name === 'Shoes') {
+      if (!outfit.shoes) return;
       m.map = texture(shade(img, (g) => { g.fillStyle = outfit.shoes.color; g.fillRect(0, 0, SIZE, SIZE); }, 0.7), m.map);
       if (outfit.shoes.metal) { m.metalness = 0.85; m.roughness = 0.3; }
     } else return;
     m.color.set(0xffffff);
     m.needsUpdate = true;
   });
+  return extra;
 }
 
 // kleines Vorschaubild (Farbfelder) für die Auswahl
 export function outfitSwatch(o) {
+  o = { ...o, hair: o.hair || BASE.hair, shirt: o.shirt || { color: BASE.shirt }, pants: o.pants || { color: BASE.pants }, shoes: o.shoes || { color: BASE.shoes } };
   const s = o.shirt.print ? `repeating-linear-gradient(${o.shirt.print === 'stripes' ? '0deg' : '45deg'}, ${o.shirt.color} 0 6px, ${o.shirt.ink} 6px 9px)` : o.shirt.color;
   return `<span class="sw" style="background:linear-gradient(${o.hair[0]}, ${o.hair[1]})"></span>` +
     `<span class="sw" style="background:${s}"></span><span class="sw" style="background:${o.pants.color}"></span>` +

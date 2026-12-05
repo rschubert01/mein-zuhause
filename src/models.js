@@ -175,6 +175,7 @@ export const FLOWERS = [
 // ---------------------------------------------------------------- Materialien (gecacht)
 let envMap = null;
 export function setEnvironment(tex) { envMap = tex; for (const m of matCache.values()) if (m.envMap === null && m.userData.wantsEnv) { m.envMap = tex; m.needsUpdate = true; } }
+export const getEnvironment = () => envMap;
 
 const matCache = new Map();
 function cached(key, make) {

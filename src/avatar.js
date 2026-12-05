@@ -92,7 +92,7 @@ export function relaxHands(pose) { handPose(pose, 'l'); handPose(pose, 'r'); }
 // outfit (outfits.js): für Mitspielerinnen; ohne Outfit die eigene Figur im Originallook
 export async function createAvatar({ outfit = null } = {}) {
   const { root, model, bones, pose, poseM, mats } = await createFigure();
-  if (outfit) applyOutfit(model, outfit);
+  if (outfit) for (const m of applyOutfit(model, outfit)) mats.add(m);
   relaxHands(pose);                    // Hände bleiben dauerhaft locker
 
   let swing = 0, t = 0;
