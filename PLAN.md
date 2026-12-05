@@ -58,11 +58,18 @@ Starten: `./serve.sh` → http://localhost:8080
   Hängedeko ohne Licht hängt frei an der Decke. Decken lassen sich streichen/tapezieren.
   Spiegel spiegeln echt mit Spielfigur – aber immer nur **einer**: der nächste, mittig im Blick
   (die anderen glänzen silbrig). Gilt auch für den Spiegelsalon im Baumarkt.
-- **Stadt:** Hauptstraße, Lindenallee, Rosenweg, Gartenstraße, Marktstraße als Innenstadt: Ladenzeilen
-  (nicht begehbar) mit Schaufenstern, Markisen und Schildern (Café, Buchhandlung, Blumenladen, Bäckerei,
-  Boutique, Apotheke …; alles in einer Atlas-Textur), Kopfsteinpflaster, Laternen, Litfaßsäulen, Bänke.
-  Unser Haus behält Garten und Zaun. Baumarkt **BAUWELT** an der Hauptstraße (ca. 130 m vom Haus),
-  gegenüber von Haus Nr. 24 der begehbare **Pflanzenladen „Blattwerk“** in der Häuserzeile (statt Gartencenter).
+- **Stadt** (`src/city.js`, Umbau 12/2026): Haus Nr. 24 bleibt bei x 0, z 0 (Einrichtung hat Weltkoordinaten) –
+  die Stadt wird um das Haus herum gebaut.
+  - Vor dem Haus die ruhige Gasse **„Am Stadtpark“** (x −48…60, endet im Westen mit Pollern im Grünen), daneben
+    **Wohnhäuser mit Vorgärten** (Hecke, Gartentürchen, Haustür mit Vordach, keine Läden).
+  - Gegenüber der **Stadtpark** (`PARK`): Hecke mit Eingängen (einer genau gegenüber dem Gartentor, mit Blumenbeeten
+    und Schild), geschwungene Kieswege, Rundweg um den **Teich** (Steinrand, Seerosen, Schilf, Trauerweiden), Bänke
+    mit Blick aufs Wasser, Laternen, Parkbäume; nach Westen/Norden offen in die Landschaft.
+  - Alle Fahrbahnen dunkles Kopfsteinpflaster ohne Markierungen/Zebrastreifen, heller Rinnstein, Straßenbäume.
+  - Ab der Lindenallee beginnt die **Hauptstraße** mit Ladenzeilen und dem Möbelhaus. Die Lindenallee hat am Park
+    nur auf einer Seite Läden. Innenstadt: Hauptstraße, Lindenallee, Rosenweg, Gartenstraße, Marktstraße mit
+    Ladenzeilen (nicht begehbar; Schaufenster, Markisen, Schilder in einer Atlas-Textur), Laternen, Litfaßsäulen.
+  - **Pflanzenladen „Blattwerk“** an der Parkecke (Gasse/Lindenallee), schräg gegenüber vom Haus.
 - **Möbelhaus „Heimelig“** (Markenfarbe **Ziegelrot** `#c8352a`, Klinkerfassade, `src/storefacade.js`) – aufgebaut wie ein
   echter Markt (Umbau 12/2026). **Jeder Artikel hat genau einen festen Platz**, dort mit Vorrat (Stapel, Reihen, mehrere
   Exemplare) in **wechselnden Farben**; die übrigen Farben wählt man im Produktfenster. Alles wird generisch nach
@@ -86,8 +93,9 @@ Starten: `./serve.sh` → http://localhost:8080
   (brünett, oranges Shirt), begrüßt, Sprechblase, Klick → Suchfenster (Synonyme, Farben,
   Umlaute egal). Artikel wählen → **gelbe Pfeile am Boden** (`src/guide.js`, A*-Wegfindung in
   `src/nav.js`, über beide Geschosse inkl. Treppe) + Ring/Markierung am Ziel. `X` beendet.
-- **Pflanzenladen „Blattwerk“** (`src/plantshop.js`, Sortiment `src/plants.js`): vergrößertes Ladengeschäft an der
-  Hauptstraße direkt gegenüber vom Gartentor (x −7,5…7,5, z 27…40), Flaschengrün mit Gold, Markisen salbei/creme,
+- **Pflanzenladen „Blattwerk“** (`src/plantshop.js`, Sortiment `src/plants.js`): vergrößertes, frei stehendes Eckhaus an der
+  Parkecke (Gasse „Am Stadtpark“ / Lindenallee, x 38…53, z 27…40; gebaut bei x −7,5…7,5 und in `city.js` um
+  `PLANT_DX` verschoben), Flaschengrün mit Gold, Markisen salbei/creme,
   Schild + Nasenschild, offene Flügeltür, Kreidetafel, Pflanzen vor der Tür. Innen warm und vollgestellt:
   Wandregal Aronstabgewächse, Topfregal, Erde & Substrate (Säcke + Gläser), Schaufenster-Treppen, vier Tische,
   runde Etagere, Raritäten-Vitrine (Gewächshausschrank), Dschungel-Ecke mit großen Pflanzen, Hängepflanzen an
@@ -131,7 +139,8 @@ Starten: `./serve.sh` → http://localhost:8080
 | M6 | Pflanzenladen „Blattwerk“ an der Hauptstraße (echte Zimmerpflanzen mit Pflanzenblatt, Töpfe, Erde & Substrate, Dünger, Gießkannen, Verkäuferin); Pflanzen im Haus aufstellen | ✅ fertig zum Testen |
 | M7 | Deckenleuchten (echtes Licht), mehr Möbel, Küchen-/Badausstattung, Feinschliff Aufstellen | offen |
 | M8 | Möbelhaus neu: Hauptgang/Seitengänge, Kategorieschilder, Vorrat in Farben, Kojen nur Sofas/Betten, Schauwände; Sortiment +124 Artikel (modern, Kunst, organische Teppiche, Rot-Rosa, Dekostapel), +808 Farben | ✅ fertig zum Testen |
-| M9+| Stadt erweitern, Charaktermenü … | offen |
+| M9 | Stadt neu: Möbelhaus an der Hauptstraße (Parkplätze seitlich/dahinter), Haus an der ruhigen Gasse „Am Stadtpark“ mit Wohnhäusern, Stadtpark mit Wegen und Teich gegenüber, Kopfsteinpflaster statt Autostraße, Pflanzenladen an der Parkecke | ✅ fertig zum Testen |
+| M10+| Charaktermenü … | offen |
 
 ## Mehrspieler & Spielstände (beschlossen 2026-12-05)
 
