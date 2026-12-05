@@ -145,7 +145,7 @@ Starten: `./serve.sh` → http://localhost:8080
 | MP2 | Umbau: Haus und Inventar getrennt (`src/savegame.js`), alle Änderungen als Aktionen (`src/actions.js`: buy, lay, place, move, remove) | ✅ fertig (keine sichtbare Änderung) |
 | MP3 | Verbindung + Figuren: Einladungslink, Beitreten mit Namen + Outfit, sich laufen sehen, Namensschilder | ✅ fertig zum Testen |
 | MP4 | Gemeinsames Haus: Stand beim Beitreten, Verlegen/Aufstellen synchron, Gast-Inventare, Sperren | ✅ fertig zum Testen |
-| MP5 | Robustheit: Verbindungsabbruch + automatisches Wiederverbinden, Gastgeberin lädt neu (Einladung läuft weiter), Einladung beenden, Türen für Gäste, Hinweis bei Netzen ohne Direktverbindung | ✅ fertig zum Testen (TURN nur mit eigenem Konto, siehe unten) |
+| MP5 | Robustheit: Verbindungsabbruch + automatisches Wiederverbinden, Gastgeberin lädt neu (Einladung läuft weiter), Einladung beenden, Türen für Gäste, Hinweis bei Netzen ohne Direktverbindung | ✅ fertig zum Testen (TURN über ExpressTURN, siehe unten) |
 
 **Umsetzung Mehrspieler:**
 - `src/net.js`: Verbindung (Trystero/Nostr, Raum `haus-CODE`, Code ist auch das Passwort). Nachrichten: `host`, `hello`
@@ -156,5 +156,6 @@ Starten: `./serve.sh` → http://localhost:8080
 - `src/remote.js`: Figuren der anderen (weich nachgeführt, Gang aus der Geschwindigkeit, Namensschild).
 - `src/outfits.js`: Kirschblüte, Mitternacht, Dark Academia, Meerjungfrau, Kupferglanz (Ombré-Haare, Drucke, Samt, Perlmutt, Metallic).
 - `src/mpui.js`: Fenster „Freunde einladen“, „Du bist eingeladen!“, „Verbindung weg / Spiel beendet“, Liste „Im Haus“.
-- **TURN:** Kostenlose öffentliche TURN-Server antworten nicht mehr (Open Relay getestet 12/2026). Klappt in einem Netz keine
-  direkte Verbindung, kommt ein Hinweis. Abhilfe: Gratis-Konto bei einem TURN-Anbieter, Zugangsdaten in `TURN` in net.js.
+- **TURN:** Gratis-Konto bei ExpressTURN (`free.expressturn.com:3478`, 1000 GB/Monat, keine Kreditkarte), Zugangsdaten in
+  `TURN` in net.js. Nötig z. B. für Handy-Hotspot ↔ WLAN (direkte Verbindung scheitert dort). Getestet 12/2026: Verbindung nur
+  über TURN klappt (relay→relay); im selben WLAN bleibt es direkt. Open Relay/Metered gehen nicht mehr (tot bzw. Kreditkarte).

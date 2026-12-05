@@ -15,12 +15,13 @@ const APP_ID = 'mein-zuhause-haus24';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // ohne 0/O, 1/I
 // STUN: eigene öffentliche Adresse herausfinden (reicht für die allermeisten Heimnetze).
 const RTC = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
-// TURN: Umleitung über einen Server, falls keine direkte Verbindung klappt (manche Mobilfunk-/Firmennetze).
-// Kostenlose öffentliche TURN-Server gibt es nicht mehr zuverlässig (Open Relay antwortet nicht, Stand 12/2026);
-// mit einem eigenen Gratis-Konto (z. B. metered.ca oder expressturn.com) hier eintragen:
-//   { urls: ['turn:…:80', 'turns:…:443?transport=tcp'], username: '…', credential: '…' }
+// TURN: Umleitung über einen Server, falls keine direkte Verbindung klappt (z. B. Handy-Hotspot ↔ WLAN).
+// Gratis-Konto bei ExpressTURN (1000 GB/Monat). Die Zugangsdaten sind für den Einsatz im Browser gedacht und
+// damit öffentlich; schlimmstenfalls ist das Kontingent aufgebraucht, kosten kann es nichts.
 // Ein toter Eintrag bremst den Verbindungsaufbau – also nur funktionierende Server eintragen.
-const TURN = [];
+const TURN = [
+  { urls: ['turn:free.expressturn.com:3478', 'turn:free.expressturn.com:3478?transport=tcp'], username: '000000002111906840', credential: '0C3RLIj9mpDnuoqLJMz4BrYrq0o=' },
+];
 
 export function newRoomCode() {
   const r = crypto.getRandomValues(new Uint8Array(6));
