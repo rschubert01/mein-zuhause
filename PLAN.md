@@ -119,3 +119,30 @@ Starten: `./serve.sh` → http://localhost:8080
 | M6 | Pflanzenladen „Blattwerk“ an der Hauptstraße (echte Zimmerpflanzen mit Pflanzenblatt, Töpfe, Erde & Substrate, Dünger, Gießkannen, Verkäuferin); Pflanzen im Haus aufstellen | ✅ fertig zum Testen |
 | M7 | Deckenleuchten (echtes Licht), mehr Möbel, Küchen-/Badausstattung, Feinschliff Aufstellen | offen |
 | M8+| Stadt erweitern, Obergeschoss, Charaktermenü … | offen |
+
+## Mehrspieler & Spielstände (beschlossen 2026-12-05)
+
+- **Einrichtung bleibt erhalten:** Das Haus der Spielerin ist eingerichtet. `HOUSE_VERSION` wird nicht mehr erhöht,
+  Flächen-/Produkt-/Varianten-IDs bleiben (sonst `RENAMED` erweitern), Spielstand-Formate ändern sich nur mit Migration.
+  Künftige Änderungen betreffen eher Möbelhaus und Pflanzenladen.
+- **Spielstände:** mehrere, frei benennbar. Neuer Spielstand = leeres Haus + Startausstattung. Der alte Stand
+  (`mein-zuhause-v1`) wird zum Spielstand „Mein Haus“, der alte Schlüssel bleibt als Sicherung liegen.
+  Export/Import als Datei.
+- **Mehrspieler (2–3 Personen, verschiedene Geräte/Netze):** WebRTC direkt zwischen den Browsern (Trystero, lokal in
+  `vendor/`), Hosting bleibt GitHub Pages. Die Gastgeberin besitzt das Haus und lädt per Link (`?raum=CODE`) ein.
+  Ihr Browser entscheidet über alle Änderungen (Gäste schicken Wünsche, Gastgeberin führt aus und verteilt).
+  - Alles wird im Spielstand der Gastgeberin gespeichert, auch die **Inventare der Gäste** (Gast-ID im Gastbrowser).
+  - **Jeder hat ein eigenes Inventar.** Wer etwas aus dem Haus wegnimmt, hat es danach im eigenen Inventar.
+  - Man sieht sich als **Figur** mit Namen über dem Kopf (auch im Spiegel). Gäste: anderes Outfit/Haarfarbe
+    durch Umfärben/Muster des vorhandenen Modells.
+  - Wer ein Möbel greift, hält es; für die anderen ist es so lange gesperrt. Türen gehen auch für Gäste auf.
+  - Lena/Flora laufen bei jedem für sich; Eingekauftes landet im eigenen Inventar.
+  - Verlässt die Gastgeberin das Spiel, kehren Gäste zu ihren eigenen Spielständen zurück.
+
+| #   | Inhalt | Status |
+|-----|--------|--------|
+| MP1 | Spielstände: wählen, neu (leeres Haus), umbenennen, löschen, Export/Import, Übernahme des alten Stands | offen |
+| MP2 | Umbau: Haus und Inventar getrennt, alle Änderungen als Aktionen (Voraussetzung fürs Synchronisieren) | offen |
+| MP3 | Verbindung + Figuren: Einladungslink, Beitreten mit Namen, sich laufen sehen | offen |
+| MP4 | Gemeinsames Haus: Stand beim Beitreten, Verlegen/Aufstellen synchron, Gast-Inventare, Sperren | offen |
+| MP5 | Robustheit: TURN-Notlösung, Verbindungsabbruch, Gastgeberin geht, Türen für Gäste | offen |
