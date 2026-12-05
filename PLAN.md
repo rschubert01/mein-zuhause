@@ -106,6 +106,14 @@ Starten: `./serve.sh` → http://localhost:8080
     „Was ist das? / Wofür? / Tipp“. Schließen mit Esc, X oder ✕.
 - **Spielmodus:** freies Spiel, keine Aufgaben. **Speichern:** automatisch im Browser, mehrere Spielstände (Startmenü → „wechseln / neu“).
 
+## Leistung (Grafikstufen, `src/quality.js`)
+
+- Menü → „Grafik · ändern“: Automatisch / Hoch / Mittel / Niedrig. Automatisch misst beim Spielen (Maus gefangen) und schaltet
+  unter ~41 Bildern/s eine Stufe herunter (nie wieder hoch; gemerkt für den nächsten Start).
+- Hoch: Pixeldichte bis 2×, weiche Schatten 2048, Schatten jedes Bild. Mittel: bis 1,25×, normale Schatten, jedes 2. Bild.
+  Niedrig: 1×, Schatten 1024, jedes 3. Bild, gleichmäßig 30 Bilder/s. Die Schattenkarte wird außerdem neu gezeichnet, wenn die
+  Sonne mitwandert (alle 2 m).
+
 ## Meilensteine
 
 | #  | Inhalt | Status |
@@ -154,7 +162,11 @@ Starten: `./serve.sh` → http://localhost:8080
 - Gast-ID + Name + Outfit liegen im Browser (`mein-zuhause-spielerin`), der Haus-Code pro Spielstand im Spielstand-Verzeichnis
   (gleicher Link funktioniert immer wieder). Einladung läuft nach Neuladen im selben Tab weiter (sessionStorage).
 - `src/remote.js`: Figuren der anderen (weich nachgeführt, Gang aus der Geschwindigkeit, Namensschild).
-- `src/outfits.js`: Kirschblüte, Mitternacht, Dark Academia, Meerjungfrau, Kupferglanz (Ombré-Haare, Drucke, Samt, Perlmutt, Metallic).
+- `src/outfits.js`: Original, Goth (weißes Shirt, schwarze Hose, Nietengürtel tief auf der Hüfte, Ketten, Halsband mit O-Ring,
+  Nieten-Armbänder – `src/accessories.js`, an Knochen gehängt), Kirschblüte, Mitternacht, Dark Academia, Meerjungfrau, Kupferglanz.
+  Alle wählen ihr Outfit: Gastgeberin/allein im Menü („Outfit · ändern“, im Browser gemerkt), Gäste beim Beitreten.
+- Gang: Beine nach innen gedreht (Füße unter der Hüfte, beim Gehen fast auf einer Linie), auch bei Lena und Flora.
+- Positionen 10×/s (Stillstand 1×/s), weit entfernte Figuren (> 45 m) werden nicht gezeichnet.
 - `src/mpui.js`: Fenster „Freunde einladen“, „Du bist eingeladen!“, „Verbindung weg / Spiel beendet“, Liste „Im Haus“.
 - **TURN:** Gratis-Konto bei ExpressTURN (`free.expressturn.com:3478`, 1000 GB/Monat, keine Kreditkarte), Zugangsdaten in
   `TURN` in net.js. Nötig z. B. für Handy-Hotspot ↔ WLAN (direkte Verbindung scheitert dort). Getestet 12/2026: Verbindung nur

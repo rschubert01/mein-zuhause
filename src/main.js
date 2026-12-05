@@ -20,6 +20,7 @@ import { initPlantShop } from './plantshop.js';
 import { Net, cleanCode } from './net.js';
 import { RemotePlayers } from './remote.js';
 import { MultiplayerUI } from './mpui.js';
+import { Quality } from './quality.js';
 
 const $ = (id) => document.getElementById(id);
 const overlay = $('overlay');
@@ -49,6 +50,12 @@ setEnvironment(envMap);
 initThumbs(renderer, envMap);
 
 const world = buildWorld(scene);
+// Grafikstufe (Pixeldichte, Schatten, ggf. 30 Bilder/s) – automatisch passend zum Gerät
+const quality = new Quality(renderer, world.sun);
+const gfxName = $('gfx-name');
+quality.onChange = (q) => { gfxName.textContent = q.label(); };
+quality.onChange(quality);
+$('gfx-change').addEventListener('click', () => quality.cycle());
 const player = new Player(camera, world);
 const controls = new PointerLockControls(camera, document.body);
 camera.lookAt(0, 1.6, 0);
@@ -311,8 +318,10 @@ addEventListener('resize', () => {
 const fwd = new THREE.Vector3();
 let currentRoom = null, roomTimer = 0;
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05);
+renderer.setAnimationLoop((now) => {
+  if (!quality.shouldRender(now)) return;      // Stufe „Niedrig“: gleichmäßig 30 Bilder/s
+  const real = clock.getDelta();
+  const dt = Math.min(real, 0.05);
   player.update(dt, controls.isLocked);
   const others = remotes.positions();
   world.update(dt, camera, player.pos, others);
@@ -320,7 +329,7 @@ renderer.setAnimationLoop(() => {
   camera.getWorldDirection(fwd);
   const yaw = Math.atan2(-fwd.x, -fwd.z);
   avatar.update(dt, player.pos, yaw, player.bobPhase, player.moving);
-  remotes.update(dt);
+  remotes.update(dt, camera.position);
   net.tick(player.pos, yaw);
   interaction.update(dt, controls.isLocked);
   placement.update(dt, player.pos, others);
@@ -341,10 +350,11 @@ renderer.setAnimationLoop(() => {
   toastTimer -= dt;
   if (toastTimer < 0.6) ui.toast.style.opacity = Math.max(0, toastTimer / 0.6);
 
+  quality.update(real, controls.isLocked);
   camera.updateMatrixWorld();
   pickMirror();
   renderer.render(scene, camera);
 });
 
 // für Tests/Debugging
-window.game = { saves, savesUI, game, actions, net, remotes, mpUI, scene, camera, player, world, renderer, get avatar() { return avatar; }, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };
+window.game = { quality, saves, savesUI, game, actions, net, remotes, mpUI, scene, camera, player, world, renderer, get avatar() { return avatar; }, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };

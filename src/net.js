@@ -107,12 +107,12 @@ export class Net {
     this.hooks.onPlayers?.([]);
   }
 
-  // eigene Position verteilen (aus der Spielschleife): bei Bewegung bis zu 12× pro Sekunde, im Stillstand
+  // eigene Position verteilen (aus der Spielschleife): bei Bewegung bis zu 10× pro Sekunde, im Stillstand
   // jede Sekunde. Nach echter Uhrzeit, damit es auch bei wenigen Bildern pro Sekunde stimmt.
   tick(pos, yaw) {
     if (!this.room) return;
     const now = performance.now(), since = now - this.lastSent;
-    if (since < 1000 / 12) return;
+    if (since < 1000 / 10) return;
     const d = { x: +pos.x.toFixed(3), y: +pos.y.toFixed(3), z: +pos.z.toFixed(3), yaw: +yaw.toFixed(3) };
     const key = `${d.x},${d.y},${d.z},${d.yaw}`;
     if (key === this.lastPos && since < 1000) return;

@@ -146,9 +146,9 @@
 
     /* ------------------------------------------------------------ Mehrspieler */
     #mp-line[hidden], #guest-line[hidden], #outfit-line[hidden], #mp-active[hidden], #mp-setup[hidden], #players[hidden], #lost-wait[hidden] { display: none; }
-    #mp-line, #guest-line, #outfit-line { margin-top: 4px; font-size: 17px; color: var(--ink-dim); }
-    #guest-line b, #mp-line b, #outfit-line b { color: var(--rose); text-shadow: var(--glow-soft); }
-    #mp-line button.link, #guest-line button.link, #outfit-line button.link { padding: 0; font-size: 16px; }
+    #mp-line, #guest-line, #outfit-line, #gfx-line { margin-top: 4px; font-size: 17px; color: var(--ink-dim); }
+    #guest-line b, #mp-line b, #outfit-line b, #gfx-line b { color: var(--rose); text-shadow: var(--glow-soft); }
+    #mp-line button.link, #guest-line button.link, #outfit-line button.link, #gfx-line button.link { padding: 0; font-size: 16px; }
     #invite, #join, #lost, #outfit { width: min(560px, calc(100vw - 72px)); box-sizing: border-box; }
     #invite h2, #join h2, #lost h2, #outfit h2 { margin: 0; font: 400 50px/1.1 var(--f-script); color: var(--rose); text-shadow: var(--glow), 0 2px 3px #000; }
     .mp-text { margin: 0 0 12px; color: var(--ink-dim); font-size: 17px; }
@@ -446,6 +446,7 @@
       <div id="save-line" hidden>Spielstand: <b id="save-name"></b> · <button id="save-manage" class="link">wechseln / neu</button></div>
       <div id="mp-line" hidden><span id="mp-line-text"></span><button id="mp-invite" class="link">Freunde einladen</button></div>
       <div id="outfit-line" hidden>Outfit: <b id="outfit-name"></b> · <button id="outfit-change" class="link">ändern</button></div>
+      <div id="gfx-line">Grafik: <b id="gfx-name"></b> · <button id="gfx-change" class="link">ändern</button></div>
       <div id="guest-line" hidden>Zu Gast bei <b id="guest-host"></b> · <button id="guest-leave" class="link">Spiel verlassen</button></div>
       <div id="error"></div>
       <div class="credits">Spielfigur erstellt mit MakeHuman/MPFB (CC0). „Daisy Hair“ und „Gored Elephant Pants“ von Elvaerwyn,

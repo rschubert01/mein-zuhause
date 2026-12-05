@@ -74,10 +74,14 @@ export class RemotePlayers {
     if (p.avatar) p.avatar.root.visible = true;
   }
 
-  update(dt) {
+  // cam: Kameraposition – weit entfernte Figuren gar nicht erst zeichnen (spart Leistung)
+  update(dt, cam = null) {
     const k = 1 - Math.exp(-dt * 10);
     for (const p of this.players.values()) {
       if (!p.avatar || !p.pos) continue;
+      const far = cam && p.target.distanceTo(cam) > 45;
+      p.avatar.root.visible = !far;
+      if (far) { p.pos.copy(p.target); p.yaw = p.tyaw; continue; }
       _v.copy(p.pos);
       p.pos.lerp(p.target, k);
       let dy = p.tyaw - p.yaw;
