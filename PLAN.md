@@ -63,21 +63,25 @@ Starten: `./serve.sh` → http://localhost:8080
   Boutique, Apotheke …; alles in einer Atlas-Textur), Kopfsteinpflaster, Laternen, Litfaßsäulen, Bänke.
   Unser Haus behält Garten und Zaun. Baumarkt **BAUWELT** an der Hauptstraße (ca. 130 m vom Haus),
   gegenüber von Haus Nr. 24 der begehbare **Pflanzenladen „Blattwerk“** in der Häuserzeile (statt Gartencenter).
-- **Baumarkt:** Markenfarbe **Ziegelrot** `#c8352a` (Grün ist für den Pflanzenladen reserviert), Klinkerfassade
-  mit Sandstein, Markisen und Giebelschild (`src/storefacade.js`). **Jedes Produkt steht nur einmal da,
-  die Farbe wählt man im Produktfenster.** Pfeile am Boden: rot, ruhig, bleiben bis Artikel angeklickt,
-  Markt verlassen oder Lena neu gefragt. Zwei Geschosse (Erdgeschoss-Aufbau in `src/storehall.js`):
-  - **Erdgeschoss** (Decke 4,6 m): 8 Gänge mit Hängeschildern, niedrigere Schwerlastregale
-    (Atlas-Texturen für Leistung), Spiegel-/Bilderwand, Musterfenster mit Gardinen, aufgehängte
-    Teppiche, Kassen, Info-Theke mit **Lena**.
-  - **Treppe** (`STAIR` in `src/store.js`): breit, Eichenstufen, weinroter Läufer, Glasgeländer,
-    Messing-Handlauf, Podest auf halber Höhe.
-  - **1. OG „Wohnwelten“** (`src/showroom.js`): eingerichtete Kojen (Wohnzimmer, Schlafzimmer,
-    Esszimmer, Arbeitszimmer, Küche, Bad & Ankleide, Diele), jede mit Tapete + Boden aus dem
-    Sortiment, Teppich, Deko, Bildern. **Jedes Möbel steht in jeder Farbe** irgendwo; was in keine
-    Koje passt, steht auf runden Podesten. Angewinkelte Bodenschilder vor jedem Möbel.
-    Leistung: alle Modelle pro Material zusammengefasst, Anklicken über unsichtbare Kästen.
-  Artikel anklicken → Produktfenster (angeklickte Farbe vorausgewählt, Menge) → „Mitnehmen“.
+- **Möbelhaus „Heimelig“** (Markenfarbe **Ziegelrot** `#c8352a`, Klinkerfassade, `src/storefacade.js`) – aufgebaut wie ein
+  echter Markt (Umbau 12/2026). **Jeder Artikel hat genau einen festen Platz**, dort mit Vorrat (Stapel, Reihen, mehrere
+  Exemplare) in **wechselnden Farben**; die übrigen Farben wählt man im Produktfenster. Alles wird generisch nach
+  kind/cat/sub/place bzw. Rolle einsortiert – neue Artikel finden automatisch ihren Platz. Werkzeugkasten: `src/market.js`.
+  - **Erdgeschoss** (`src/storehall.js`): Eingang → Aktionstische „Rot & Rosa“, Info-Theke mit **Lena** rechts →
+    **Hauptgang** quer durchs Haus (heller Streifen, rechts bis zur Treppe). **Seitengänge** nach vorn und hinten, am
+    Hauptgang hängen **rote Kategorieschilder**. Vorn links Textilien/Pflanzen/Körbe (Wandregal + Gondeln, Gardinen an
+    den Schaufenstern), vorn rechts Leuchten (Deckenleuchten darüber), hinten Böden & Wände (Musterbahnen, Packungen,
+    Farbeimer), Deko & Kleinkram (Gondeln + **Wandregal** an der Rückwand), Teppiche (Ständer zum Durchblättern,
+    stehende **Rollen** am Hauptgang, aufgeschlagener Stapel), **Bilderwände bis unter die Decke**, Spiegelwand,
+    Innentüren hinter der Treppe. Nur so viele Gondeln wie die Ware füllt, der Rest wird Aktionstisch.
+  - **Obergeschoss** (`src/upstairs.js`): vorn **Kojen nur für Sofas und Betten** (Wohn-/Schlafzimmer mit Tapete, Boden,
+    Teppich, Deko in einem Farbthema), Hauptgang ab der Treppe, Seitengänge mit **Schauwänden**: kleinere Möbel stehen
+    mit dem Rücken daran (Kommoden, TV, Tische, Stühle, Arbeiten, Schlafzimmer, Sessel, Bad, Küche), Wandmöbel hängen
+    darüber; Sofa-/Betten-Galerie an der Rückwand. Rollen/Farbthemen: `src/showroom.js`.
+  - **Leistung:** Modelle werden pro Abteilung gebacken; einfarbige Materialien gebündelt (Farbe als Eckenfarbe),
+    Bild-Texturen in Sammeltexturen; ferne Abteilungen ausgeblendet; das andere Geschoss wird nur am Treppenloch
+    gezeichnet. Vom Eingang ca. 470 Draw-Calls.
+  - **Bilder im Haus:** frei über die ganze Wand verteilbar (auch übereinander), Überlappen wird verhindert.
 - **Angestellte Lena** (`src/employee.js`): gleiches realistisches Modell wie die Spielfigur
   (brünett, oranges Shirt), begrüßt, Sprechblase, Klick → Suchfenster (Synonyme, Farben,
   Umlaute egal). Artikel wählen → **gelbe Pfeile am Boden** (`src/guide.js`, A*-Wegfindung in
@@ -126,7 +130,8 @@ Starten: `./serve.sh` → http://localhost:8080
 | M5 | Angestellte an der Info-Theke mit Suchleiste + Pfeile am Boden zum Regal; Feedback M4: Baumarkt mit 1. OG + Treppe, Wohnkojen mit allen Farben, Orange statt Grün, Spiegel/Gardinen/Stühle, mehr Möbel/Spiegel/Deko | ✅ fertig zum Testen |
 | M6 | Pflanzenladen „Blattwerk“ an der Hauptstraße (echte Zimmerpflanzen mit Pflanzenblatt, Töpfe, Erde & Substrate, Dünger, Gießkannen, Verkäuferin); Pflanzen im Haus aufstellen | ✅ fertig zum Testen |
 | M7 | Deckenleuchten (echtes Licht), mehr Möbel, Küchen-/Badausstattung, Feinschliff Aufstellen | offen |
-| M8+| Stadt erweitern, Obergeschoss, Charaktermenü … | offen |
+| M8 | Möbelhaus neu: Hauptgang/Seitengänge, Kategorieschilder, Vorrat in Farben, Kojen nur Sofas/Betten, Schauwände; Sortiment +124 Artikel (modern, Kunst, organische Teppiche, Rot-Rosa, Dekostapel), +808 Farben | ✅ fertig zum Testen |
+| M9+| Stadt erweitern, Charaktermenü … | offen |
 
 ## Mehrspieler & Spielstände (beschlossen 2026-12-05)
 

@@ -507,10 +507,11 @@ export function createKit(ctx) {
     }
     const free = (run.len - used) / (take.length + 1);
     let u = free;
-    for (const e of take) {
-      const vs = spreadVariants(e.p, variants);
+    take.forEach((e, ti) => {
+      // Startfarbe wechselt von Möbel zu Möbel (bunte Reihe statt lauter erster Farben)
+      const vs = spreadVariants(e.p, variants), v0 = vs.length > 1 ? (ti * 2 + 1) % vs.length : 0;
       for (let k = 0; k < e.n; k++) {
-        const v = vs[k % vs.length], o = createObject(e.p, v);
+        const v = vs[(k + v0) % vs.length], o = createObject(e.p, v);
         const uc = u + gap / 2 + e.s.w / 2;
         const pos = run.at(uc, 0, e.s.d / 2 + 0.06);
         o.rotation.y = run.ry;
@@ -525,7 +526,7 @@ export function createKit(ctx) {
         u += e.s.w + gap;
       }
       u += free;
-    }
+    });
     stats.missing += left.length;
     return left;
   };
