@@ -1226,3 +1226,253 @@ export function checkerRug(S, { a, b: c2, aspect = 1, n = 5, wavy = 0.1 }) {
   wool(ctx, W, Hh, 0.1, 118);
   return c;
 }
+
+// ================================================================ SORTIMENT „Wohnwelt modern“: Stoff- und Teppichmuster
+// (dm-/Möbelhaus-Stil: organische Formen, Wellen, Flower-Power, Rot-Rosa). Stoffmuster nahtlos, Teppiche als ganze Fläche.
+// Organischer Umriss (Kiesel/Fleck): Pfad um 0/0 mit Halbachsen rx/ry, Form aus seed
+function blobPath(g, rx, ry, seed, wob = 1) {
+  const r = rng(seed), p1 = r() * 6.28, p2 = r() * 6.28, p3 = r() * 6.28;
+  g.beginPath();
+  for (let k = 0; k <= 64; k++) {
+    const a = (k / 64) * Math.PI * 2, rr = 1 + wob * (0.11 * Math.sin(2 * a + p1) + 0.07 * Math.sin(3 * a + p2) + 0.04 * Math.sin(5 * a + p3));
+    g.lineTo(Math.cos(a) * rx * rr, Math.sin(a) * ry * rr);
+  }
+  g.closePath();
+}
+// Wellenlinien quer (ganze Perioden → nahtlos)
+export function waves(S, { bg: b, fg, fg2 = null, n = 6, k = 2, amp = 0.25, lw = 0.32 }) {
+  const c = bg(S, b, 120), ctx = c.getContext('2d');
+  ctx.lineWidth = (S / n) * lw; ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    ctx.strokeStyle = H(fg2 && i % 2 ? fg2 : fg);
+    const y0 = (i + 0.5) * S / n;
+    ctx.beginPath();
+    for (let x = -4; x <= S + 4; x += 2) ctx.lineTo(x, y0 + Math.sin((x / S) * Math.PI * 2 * k) * amp * S / n);
+    ctx.stroke();
+  }
+  return c;
+}
+// große Flower-Power-Blüten (6 runde Blätter)
+export function daisies(S, { bg: b, petal, center, petal2 = null, n = 10, size = 1, seed = 121 }) {
+  const c = bg(S, b, seed), ctx = c.getContext('2d');
+  scatter(ctx, S, n, seed, 0.13 * size, (g, a, bb, cc) => {
+    const s = (0.05 + bb * 0.025) * size; g.rotate(a * 6.28);
+    g.fillStyle = H(petal2 && cc > 0.5 ? petal2 : petal);
+    for (let k = 0; k < 6; k++) { const an = (k / 6) * 6.283; g.beginPath(); g.ellipse(Math.cos(an) * s * 0.62, Math.sin(an) * s * 0.62, s * 0.55, s * 0.36, an, 0, 6.3); g.fill(); }
+    g.fillStyle = H(center); g.beginPath(); g.arc(0, 0, s * 0.34, 0, 6.3); g.fill();
+  });
+  return c;
+}
+// organische Flecken (Kiesel) in mehreren Farben
+export function blobs(S, { bg: b, colors, n = 12, size = 1, seed = 122 }) {
+  const c = bg(S, b, seed), ctx = c.getContext('2d');
+  scatter(ctx, S, n, seed, 0.12 * size, (g, a, bb, cc, idx) => {
+    const s = (0.04 + bb * 0.03) * size; g.rotate(a * 6.28);
+    g.fillStyle = H(colors[idx % colors.length]); blobPath(g, s, s * (0.65 + cc * 0.35), seed + idx * 7); g.fill();
+  });
+  return c;
+}
+// Fensterkaro (dünne Linien, optional zweite Linienfarbe versetzt)
+export function windowpane(S, { bg: b, fg, fg2 = null, n = 4, lw = 0.06 }) {
+  const c = bg(S, b, 123), ctx = c.getContext('2d'), s = S / n, w = s * lw;
+  ctx.fillStyle = H(fg);
+  for (let i = 0; i < n; i++) { ctx.fillRect(i * s, 0, w, S); ctx.fillRect(0, i * s, S, w); }
+  if (fg2) { ctx.fillStyle = H(fg2); for (let i = 0; i < n; i++) { ctx.fillRect(i * s + s / 2, 0, w * 0.5, S); ctx.fillRect(0, i * s + s / 2, S, w * 0.5); } }
+  return c;
+}
+// gewelltes Vichy-Karo
+export function wavyGingham(S, { bg: b, fg, n = 4, wavy = 0.12 }) {
+  return pixels(S, (u, v, o) => {
+    const U = u + Math.sin(v * Math.PI * 2 * n) * wavy / n, V = v + Math.sin(u * Math.PI * 2 * n) * wavy / n;
+    const t = ((Math.floor(U * n * 2) % 2 + 2) % 2 + (Math.floor(V * n * 2) % 2 + 2) % 2) * 0.5;
+    mul(o, mix(b, fg, t * 0.92), 0.97 + vnoise(u, v, 128, 128, 6) * 0.05);
+  });
+}
+// Regenbogen-Bögen im Raster
+export function archesPattern(S, { bg: b, colors, n = 3 }) {
+  const c = bg(S, b, 124), ctx = c.getContext('2d'), s = S / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5 + (j % 2) * 0.5) * s, y = (j + 0.82) * s;
+    for (const xx of [x, x - S]) {
+      colors.forEach((col, k) => { ctx.fillStyle = H(col); ctx.beginPath(); ctx.arc(xx, y, s * (0.42 - k * 0.1), Math.PI, 0); ctx.fill(); });
+      ctx.fillStyle = H(b); ctx.beginPath(); ctx.arc(xx, y, s * (0.42 - colors.length * 0.1), Math.PI, 0); ctx.fill();
+    }
+  }
+  return c;
+}
+// Kringel & Punkte (verspielt)
+export function squiggles(S, { bg: b, colors, n = 14, seed = 125 }) {
+  const c = bg(S, b, seed), ctx = c.getContext('2d');
+  scatter(ctx, S, n, seed, 0.1, (g, a, bb, cc, idx) => {
+    g.rotate(a * 6.28); const col = H(colors[idx % colors.length]);
+    if (cc < 0.6) { g.strokeStyle = col; g.lineWidth = 0.012; g.lineCap = 'round'; g.beginPath(); for (let k = 0; k <= 24; k++) g.lineTo(-0.05 + k * 0.1 / 24, Math.sin(k / 24 * Math.PI * 3) * 0.012); g.stroke(); }
+    else { g.fillStyle = col; g.beginPath(); g.arc(0, 0, 0.012 + bb * 0.01, 0, 6.3); g.fill(); }
+  });
+  return c;
+}
+
+// ---------------------------------------------------------------- Teppich-Umrisse (organisch) – Punkte in −0,5…0,5 (y = hinten)
+export function rugOutline(kind, seed = 1, n = 96) {
+  const r = rng(seed), ph = [r() * 6.28, r() * 6.28, r() * 6.28];
+  const pts = [];
+  if (kind === 'welle') {
+    // Rechteck mit Wellenkante: am Umfang entlang, nach außen versetzt
+    const per = 4, waves = 6, m = n * 8;
+    for (let k = 0; k < m; k++) {
+      const t = k / m * per, side = Math.floor(t), f = t - side;
+      let x, y, nx, ny;
+      if (side === 0) { x = -0.5 + f; y = 0.5; nx = 0; ny = 1; } else if (side === 1) { x = 0.5; y = 0.5 - f; nx = 1; ny = 0; }
+      else if (side === 2) { x = 0.5 - f; y = -0.5; nx = 0; ny = -1; } else { x = -0.5; y = -0.5 + f; nx = -1; ny = 0; }
+      const o = 0.018 * Math.sin(f * Math.PI * 2 * waves) - 0.02;
+      pts.push([x + nx * o, y + ny * o]);
+    }
+  } else if (kind === 'herz') {
+    for (let k = 0; k < n; k++) { const t = (k / n) * Math.PI * 2; pts.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]); }
+  } else if (kind === 'bogen') {
+    // Halbbogen (Regenbogen), unten gerade
+    for (let k = 0; k <= n / 2; k++) { const a = (k / (n / 2)) * Math.PI; pts.push([Math.cos(a), Math.sin(a)]); }
+    pts.push([-1, -0.04], [1, -0.04]);
+  } else {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      let rr = 1;
+      if (kind === 'kiesel') rr = 1 + 0.07 * Math.sin(2 * a + ph[0]) + 0.045 * Math.sin(3 * a + ph[1]);
+      else if (kind === 'pfuetze') rr = 1 + 0.13 * Math.sin(2 * a + ph[0]) + 0.09 * Math.sin(3 * a + ph[1]) + 0.05 * Math.sin(5 * a + ph[2]);
+      else if (kind === 'wolke') rr = 0.84 + 0.16 * Math.pow(Math.abs(Math.sin(3.5 * a)), 0.45);
+      else if (kind === 'blume') rr = 0.7 + 0.3 * Math.pow(Math.abs(Math.cos(3 * a)), 0.6);
+      else if (kind === 'gaensebluemchen') rr = 0.62 + 0.38 * Math.pow(Math.abs(Math.cos(5 * a)), 0.5);
+      else if (kind === 'ei') rr = 1 + 0.08 * s;
+      pts.push([c * rr, s * rr]);
+    }
+  }
+  // auf genau −0,5…0,5 normieren
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return pts.map(([x, y]) => [(x - x0) / (x1 - x0) - 0.5, (y - y0) / (y1 - y0) - 0.5]);
+}
+// Umriss als Pfad im Canvas (W×Hh), um die Mitte auf sx/sy skaliert, verschoben um dx/dy (Anteile)
+function outlinePath(ctx, pts, W, Hh, sx = 1, sy = 1, dx = 0, dy = 0) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => { const px = (0.5 + dx + x * sx) * W, py = (0.5 + dy - y * sy) * Hh; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+  ctx.closePath();
+}
+// Teppich in Form: Konturringe nach innen + Motiv (ringe | fleck | punkte | blume | streifen)
+export function contourRug(S, { shape, seed = 1, rings, motif = 'ringe', accent = null, aspect = 1, band = 0.05 }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, pts = rugOutline(shape, seed), r = rng(seed + 9);
+  ctx.fillStyle = H(rings[0]); ctx.fillRect(0, 0, W, Hh);
+  const bw = W * band;
+  rings.slice(1).forEach((col, i) => { const t = bw * (i + 1); ctx.fillStyle = H(col); outlinePath(ctx, pts, W, Hh, 1 - 2 * t / W, 1 - 2 * t / Hh); ctx.fill(); });
+  const inner = rings.length, ti = bw * inner;
+  if (accent) {
+    ctx.save(); outlinePath(ctx, pts, W, Hh, 1 - 2 * ti / W, 1 - 2 * ti / Hh); ctx.clip();
+    ctx.fillStyle = H(accent);
+    if (motif === 'fleck') { ctx.save(); ctx.translate(W * (0.36 + r() * 0.1), Hh * (0.4 + r() * 0.15)); ctx.scale(W, W); blobPath(ctx, 0.2, 0.16 * Math.min(1.6, aspect), seed + 3); ctx.fill(); ctx.restore(); }
+    else if (motif === 'punkte') { const k = 5; for (let j = 0; j < k * aspect; j++) for (let i = 0; i < k; i++) { ctx.beginPath(); ctx.arc((i + 0.5 + (j % 2) * 0.5) * W / k, (j + 0.5) * W / k, W * 0.028, 0, 6.3); ctx.fill(); } }
+    else if (motif === 'blume') { ctx.beginPath(); ctx.ellipse(W / 2, Hh / 2, W * 0.16, Hh * 0.16, 0, 0, 6.3); ctx.fill(); }
+    else if (motif === 'streifen') { ctx.lineWidth = W * 0.05; ctx.strokeStyle = H(accent); for (let k = -6; k < 12; k++) { ctx.beginPath(); for (let x = 0; x <= W; x += 4) ctx.lineTo(x, k * W * 0.16 + Math.sin(x / W * 6.28 * 1.5) * W * 0.03); ctx.stroke(); } }
+    else { ctx.lineWidth = W * 0.02; ctx.strokeStyle = H(accent); for (let k = 1; k < 4; k++) { const t = ti + bw * 1.6 * k; outlinePath(ctx, pts, W, Hh, Math.max(0.05, 1 - 2 * t / W), Math.max(0.05, 1 - 2 * t / Hh)); ctx.stroke(); } }
+    ctx.restore();
+  }
+  wool(ctx, W, Hh, 0.1, seed + 130);
+  return c;
+}
+// große Kiesel-Formen auf Grund (organische Farbflächen)
+export function blobRug(S, { bg: b, colors, aspect = 1, seed = 131, border = null }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, r = rng(seed);
+  ctx.fillStyle = H(b); ctx.fillRect(0, 0, W, Hh);
+  const cols = 3, rows = Math.max(3, Math.round(3 * aspect)), cw = W / cols, ch = Hh / rows;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    if (r() < 0.22) continue;
+    ctx.save(); ctx.translate((i + 0.5 + (r() - 0.5) * 0.4) * cw, (j + 0.5 + (r() - 0.5) * 0.4) * ch); ctx.rotate(r() * 6.28);
+    ctx.fillStyle = H(colors[(i + j * 2) % colors.length]); blobPath(ctx, cw * (0.3 + r() * 0.12), ch * (0.22 + r() * 0.1), seed + i * 5 + j * 11, 1.4); ctx.fill();
+    ctx.restore();
+  }
+  if (border) { ctx.strokeStyle = H(border); ctx.lineWidth = W * 0.03; ctx.strokeRect(W * 0.015, W * 0.015, W - W * 0.03, Hh - W * 0.03); }
+  wool(ctx, W, Hh, 0.09, seed);
+  return c;
+}
+// getuftete Blumen (große runde Blüten, Blätter)
+export function tuftFlowerRug(S, { bg: b, petal, petal2 = null, center, leaf = null, aspect = 1, n = 3, seed = 132, border = null }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, r = rng(seed);
+  ctx.fillStyle = H(b); ctx.fillRect(0, 0, W, Hh);
+  const rows = Math.max(1, Math.round(n * aspect)), cw = W / n, ch = Hh / rows;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5 + (r() - 0.5) * 0.3) * cw, y = (j + 0.5 + (r() - 0.5) * 0.3) * ch, s = Math.min(cw, ch) * (0.3 + r() * 0.08), rot = r() * 6.28;
+    if (leaf) for (const a of [rot + 0.6, rot + 3.4]) { ctx.fillStyle = H(leaf); ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(s * 1.15, 0, s * 0.5, s * 0.2, 0, 0, 6.3); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle = H(petal2 && (i + j) % 2 ? petal2 : petal);
+    for (let k = 0; k < 6; k++) { const a = rot + (k / 6) * 6.283; ctx.beginPath(); ctx.arc(x + Math.cos(a) * s * 0.58, y + Math.sin(a) * s * 0.58, s * 0.42, 0, 6.3); ctx.fill(); }
+    ctx.fillStyle = H(center); ctx.beginPath(); ctx.arc(x, y, s * 0.36, 0, 6.3); ctx.fill();
+  }
+  if (border) { ctx.strokeStyle = H(border); ctx.lineWidth = W * 0.035; ctx.strokeRect(W * 0.0175, W * 0.0175, W - W * 0.035, Hh - W * 0.035); }
+  wool(ctx, W, Hh, 0.1, seed);
+  return c;
+}
+// gewelltes Karo aus breiten Bändern
+export function wavyGridRug(S, { bg: b, a, b2 = null, aspect = 1, n = 5, wavy = 0.05 }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, s = W / n, lw = s * 0.32;
+  ctx.fillStyle = H(b); ctx.fillRect(0, 0, W, Hh);
+  ctx.globalAlpha = 0.85; ctx.lineWidth = lw;
+  for (let i = 0; i <= n; i++) { ctx.strokeStyle = H(a); ctx.beginPath(); for (let y = 0; y <= Hh; y += 4) ctx.lineTo(i * s + Math.sin(y / s * Math.PI) * W * wavy, y); ctx.stroke(); }
+  const rows = Math.round(Hh / s);
+  for (let j = 0; j <= rows; j++) { ctx.strokeStyle = H(b2 || a); ctx.beginPath(); for (let x = 0; x <= W; x += 4) ctx.lineTo(x, j * s + Math.sin(x / s * Math.PI) * W * wavy); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  wool(ctx, W, Hh, 0.09, 133);
+  return c;
+}
+// Wellenstreifen quer
+export function wavyStripeRug(S, { colors, aspect = 1, n = 9, amp = 0.035 }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, s = Hh / n;
+  ctx.fillStyle = H(colors[0]); ctx.fillRect(0, 0, W, Hh);
+  for (let i = 0; i <= n; i++) {
+    ctx.fillStyle = H(colors[i % colors.length]); ctx.beginPath(); ctx.moveTo(0, Hh);
+    for (let x = 0; x <= W; x += 4) ctx.lineTo(x, (i - 0.5) * s + Math.sin(x / W * Math.PI * 4) * W * amp);
+    ctx.lineTo(W, Hh); ctx.fill();
+  }
+  wool(ctx, W, Hh, 0.09, 134);
+  return c;
+}
+// Kringel, Punkte & Formen (verspielt)
+export function squiggleRug(S, { bg: b, colors, aspect = 1, seed = 135, border = null }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, r = rng(seed);
+  ctx.fillStyle = H(b); ctx.fillRect(0, 0, W, Hh);
+  const n = Math.round(30 * aspect);
+  for (let i = 0; i < n; i++) {
+    const x = r() * W, y = r() * Hh, s = W * (0.08 + r() * 0.06), col = H(colors[i % colors.length]), k = r();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(r() * 6.28);
+    if (k < 0.45) { ctx.strokeStyle = col; ctx.lineWidth = W * 0.024; ctx.lineCap = 'round'; ctx.beginPath(); for (let t = 0; t <= 30; t++) ctx.lineTo(-s + t * 2 * s / 30, Math.sin(t / 30 * Math.PI * 3) * s * 0.3); ctx.stroke(); }
+    else if (k < 0.75) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, s * 0.35, 0, 6.3); ctx.fill(); }
+    else { ctx.fillStyle = col; blobPath(ctx, s * 0.6, s * 0.4, seed + i, 1.5); ctx.fill(); }
+    ctx.restore();
+  }
+  if (border) { ctx.strokeStyle = H(border); ctx.lineWidth = W * 0.03; ctx.strokeRect(W * 0.015, W * 0.015, W - W * 0.03, Hh - W * 0.03); }
+  wool(ctx, W, Hh, 0.09, seed);
+  return c;
+}
+// Regenbogen-Bögen (große Kacheln)
+export function archRug(S, { bg: b, colors, aspect = 1, n = 3 }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, s = W / n, rows = Math.max(1, Math.round(Hh / s));
+  ctx.fillStyle = H(b); ctx.fillRect(0, 0, W, Hh);
+  const sh = Hh / rows;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * s, y = (j + 0.85) * sh, flip = (i + j) % 2;
+    ctx.save(); ctx.translate(x, flip ? y - sh * 0.7 : y); if (flip) ctx.scale(1, -1);
+    colors.forEach((col, k) => { ctx.fillStyle = H(col); ctx.beginPath(); ctx.arc(0, 0, s * (0.42 - k * 0.09), Math.PI, 0); ctx.fill(); });
+    ctx.fillStyle = H(b); ctx.beginPath(); ctx.arc(0, 0, s * Math.max(0.04, 0.42 - colors.length * 0.09), Math.PI, 0); ctx.fill();
+    ctx.restore();
+  }
+  wool(ctx, W, Hh, 0.09, 136);
+  return c;
+}
+// Blumenkacheln (Raster, abwechselnde Grundfarben)
+export function flowerTileRug(S, { colors, petal, center, aspect = 1, n = 4 }) {
+  const c = rugCanvas(S, aspect), ctx = c.getContext('2d'), W = c.width, Hh = c.height, s = W / n, rows = Math.max(1, Math.round(Hh / s)), sh = Hh / rows;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+    ctx.fillStyle = H(colors[(i + j) % colors.length]); ctx.fillRect(i * s, j * sh, s + 1, sh + 1);
+    const x = (i + 0.5) * s, y = (j + 0.5) * sh, rr = Math.min(s, sh) * 0.3;
+    ctx.fillStyle = H((i + j) % 2 ? petal : colors[(i + j + 1) % colors.length]);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr * 0.55, y + Math.sin(a) * rr * 0.55, rr * 0.5, 0, 6.3); ctx.fill(); }
+    ctx.fillStyle = H(center); ctx.beginPath(); ctx.arc(x, y, rr * 0.3, 0, 6.3); ctx.fill();
+  }
+  wool(ctx, W, Hh, 0.08, 137);
+  return c;
+}

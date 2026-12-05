@@ -13,6 +13,8 @@ import { patternsFor } from './models-fabrics.js';
 import { MODERN_PRODUCTS } from './models-modern.js';
 import { ART_PRODUCTS } from './models-art.js';
 import { EXTRA_PRODUCTS } from './models-extra.js';
+import { SORTIMENT_PRODUCTS, extendVariants } from './models-sortiment.js';
+import { KUNST_PRODUCTS, RUG_PRODUCTS, extendRugs } from './models-kunst.js';
 
 const rgb = P.rgb;
 export const PRODUCTS = [];
@@ -576,6 +578,12 @@ MODERN_PRODUCTS.forEach(O);
 ART_PRODUCTS.forEach(O);
 // Badewannen & WCs, Wand- und Tischleuchten, Deko-Stapel, Pflanzenvitrinen & Pflanzenlampen (models-extra.js)
 EXTRA_PRODUCTS.forEach(O);
+// Sortiment „Wohnwelt modern“: organische Möbel, Leuchten, Spiegel, Kissen & Plaids, Vasen, Kerzen, Dekostapel (models-sortiment.js),
+// große moderne Kunst & Teppiche in organischen Formen (models-kunst.js). Immer HINTER allen älteren Artikeln einhängen
+// (diversify/patternsFor vergibt Stoffmuster der Reihe nach – davor eingefügt würden sich die Muster alter Artikel ändern).
+SORTIMENT_PRODUCTS.forEach(O);
+KUNST_PRODUCTS.forEach(O);
+RUG_PRODUCTS.forEach(O);
 
 // ================================================================ FARBVIELFALT (läuft über alle Artikel)
 // Jeder Artikel bekommt eigene Nuancen (z.B. „Samt Merlot“ statt überall dasselbe Bordeaux), ein Teil der Artikel
@@ -636,6 +644,10 @@ function diversify(p) {
   if (legacy.length) p.legacy = legacy.map((v) => PL.tuneVariant(v, p.id, new Set()));
 }
 PRODUCTS.forEach(diversify);
+// mehr Farben & Muster für bestehende Artikel (nur angehängt, vorhandene Varianten-IDs bleiben) + neue Farbstellungen für Teppiche
+const SORTIMENT_IDS = new Set([...SORTIMENT_PRODUCTS, ...KUNST_PRODUCTS, ...RUG_PRODUCTS].map((p) => p.id));
+extendVariants(PRODUCTS, SORTIMENT_IDS);
+extendRugs(Object.fromEntries(PRODUCTS.map((p) => [p.id, p])));
 
 export const byId = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
 import { PLANTS } from './plants.js'; for (const p of PLANTS) byId[p.id] = p;   // Pflanzenladen: eigenes Sortiment, nur über byId (nicht im Möbelhaus)
