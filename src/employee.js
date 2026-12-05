@@ -1,6 +1,6 @@
 // Angestellte an der Info-Theke im Möbelhaus „Heimelig“: begrüßt, hört zu (Suchfenster) und zeigt den Weg.
 import * as THREE from 'three';
-import { createFigure, handPose } from './avatar.js';
+import { createFigure, handPose, standNarrow } from './avatar.js';
 import { PRODUCTS } from './products.js';
 import { thumbOf } from './inventory.js';
 
@@ -12,6 +12,7 @@ export async function createEmployee(scene, world, camera, ui) {
   // gleiches realistisches Modell wie die Spielfigur, aber brünett und im roten Heimelig-Shirt
   const fig = await createFigure({ tint: { Tshirt: 0xc8352a, Hair: 0x8a5a36, Jeans: 0x3b4a63 } });
   const { root, pose } = fig;
+  standNarrow(fig);
   root.position.copy(store.desk);
   scene.add(root);
 

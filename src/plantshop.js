@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLANTS, Bake, drawProduct, drawFiller, leafSketch } from './plants.js';
-import { createFigure, handPose } from './avatar.js';
+import { createFigure, handPose, standNarrow } from './avatar.js';
 import { planks } from './patterns.js';
 
 const V3 = THREE.Vector3;
@@ -732,7 +732,7 @@ export async function initPlantShop({ scene, camera, world, ui, dialog, openDial
   let fig = null;
   try { fig = await createFigure({ tint: { Tshirt: 0x55704f, Hair: 0x6e2a18, Jeans: 0x3a3330, Shoes: 0x4a3226 } }); } catch (e) { console.warn('Verkäuferin nicht geladen', e); }
   const pos = shop.seller.clone();
-  if (fig) { fig.root.position.copy(pos); scene.add(fig.root); }
+  if (fig) { standNarrow(fig); fig.root.position.copy(pos); scene.add(fig.root); }
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.8, 10), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.set(pos.x, pos.y + 0.9, pos.z); scene.add(hit);
   const bubble = document.createElement('div'); bubble.id = 'bw-speech'; bubble.hidden = true; document.body.append(bubble);

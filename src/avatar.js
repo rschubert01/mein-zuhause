@@ -79,6 +79,14 @@ export function handPose(pose, side, mode = 'relax') {
   pose('thumb_02_' + side, open ? 0 : 0.2, 0, 0);
   pose('thumb_03_' + side, open ? 0 : 0.2, 0, 0);
 }
+// Stehende Figuren (Lena, Flora): Beine wie bei der Spielfigur unter die Hüfte
+export function standNarrow(fig) {
+  for (const [side, m] of [['l', LEG_SIGN], ['r', -LEG_SIGN]]) {
+    fig.poseM('thigh_' + side, 0, 0, LEG_IN * m);
+    fig.poseM('foot_' + side, 0, 0, -LEG_IN * m);
+  }
+  fig.model.position.y = (1 - Math.cos(LEG_IN)) * 0.81;
+}
 export function relaxHands(pose) { handPose(pose, 'l'); handPose(pose, 'r'); }
 
 // outfit (outfits.js): für Mitspielerinnen; ohne Outfit die eigene Figur im Originallook
