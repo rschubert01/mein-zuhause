@@ -55,20 +55,72 @@ export const isPlanty = (p) => p.sub === 'Zimmerpflanzen' || /pflanzenlamp|pflan
 // Einfarbige Materialien ohne Texturen werden zusätzlich nach Glanz/Metall gebündelt und ihre Farbe als
 // Eckenfarbe eingebacken – so kosten hunderte einfarbige Deko-Stücke nur eine Handvoll Draw-Calls.
 const plainBuckets = new Map();
-function plainKey(m) {
-  if (!m.isMeshStandardMaterial || m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.emissiveMap || m.aoMap || m.bumpMap) return null;
-  if (m.transparent || m.opacity < 1 || m.alphaTest > 0 || m.vertexColors || m.wireframe) return null;
-  if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.02) return null;
-  if (m.isMeshPhysicalMaterial && (m.transmission > 0 || m.clearcoat > 0 || m.sheen > 0 || m.iridescence > 0)) return null;
-  return [Math.round(m.roughness * 10), Math.round(m.metalness * 10), m.envMap ? m.envMap.uuid : '-', m.side, m.flatShading ? 1 : 0].join('|');
+const r1 = (x, k = 10) => Math.round((x ?? 0) * k);
+const hasTex = (m) => !!(m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.emissiveMap || m.aoMap || m.bumpMap || m.lightMap || m.displacementMap
+  || m.clearcoatMap || m.clearcoatNormalMap || m.sheenColorMap || m.transmissionMap || m.thicknessMap || m.iridescenceMap || m.specularColorMap || m.specularIntensityMap);
+// Eigenschaften, die (außer Farbe und Bild) gleich sein müssen, damit Meshes ein Material teilen können
+function sharedKey(m) {
+  if (!m.isMeshStandardMaterial || hasTex(m) || m.vertexColors || m.wireframe || m.alphaTest > 0 || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null;
+  const e = m.emissive ? m.emissive.getHexString() + '*' + r1(m.emissiveIntensity) : '-';
+  const tr = m.transparent || m.opacity < 1 ? 't' + r1(m.opacity, 20) + (m.depthWrite ? 'w' : '') : 'o';
+  const ph = m.isMeshPhysicalMaterial ? [r1(m.clearcoat), r1(m.clearcoatRoughness), r1(m.sheen), m.sheenColor?.getHexString(), r1(m.sheenRoughness), r1(m.transmission), r1(m.ior), r1(m.thickness), r1(m.iridescence), r1(m.specularIntensity), m.specularColor?.getHexString(), r1(m.reflectivity)].join(',') : 'std';
+  return [r1(m.roughness), r1(m.metalness), m.envMap ? m.envMap.uuid : '-', r1(m.envMapIntensity ?? 1), m.side, m.flatShading ? 1 : 0, e, tr, ph].join('|');
 }
-function plainMaterial(key, src) {
-  if (!plainBuckets.has(key)) {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: src.roughness, metalness: src.metalness, envMap: src.envMap, envMapIntensity: src.envMapIntensity ?? 1, side: src.side, flatShading: src.flatShading });
-    plainBuckets.set(key, m);
+function makeShared(src, extra) {
+  const M = src.isMeshPhysicalMaterial ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const m = new M();
+  m.copy(src);
+  m.color.set(0xffffff); m.map = null; m.vertexColors = true; m.name = 'gebündelt';
+  Object.assign(m, extra);
+  return m;
+}
+// Sammeltexturen für Bild-Texturen (Bilder, Muster mit UVs innerhalb 0…1): viele Bilder → wenige Materialien
+const ATLAS = { size: 4096, cell: 512, pages: [], byTex: new Map() };
+function atlasCell(tex) {
+  if (ATLAS.byTex.has(tex.uuid)) return ATLAS.byTex.get(tex.uuid);
+  const img = tex.image;
+  if (!img || !(img.width > 0) || img.width > 2048 || img.height > 2048) return null;
+  const per = ATLAS.size / ATLAS.cell;
+  let page = ATLAS.pages.at(-1);
+  if (!page || page.next >= per * per) {
+    const c = document.createElement('canvas'); c.width = c.height = ATLAS.size;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    page = { c, x: c.getContext('2d'), tex: t, next: 0, id: ATLAS.pages.length };
+    ATLAS.pages.push(page);
   }
-  return plainBuckets.get(key);
+  const i = page.next++, cs = ATLAS.cell, pad = 4, px = (i % per) * cs, py = Math.floor(i / per) * cs;
+  try { page.x.drawImage(img, px + pad, py + pad, cs - 2 * pad, cs - 2 * pad); } catch { return null; }
+  // Ränder auffüllen (gegen Farbsäume bei Mipmaps)
+  page.x.drawImage(page.c, px + pad, py + pad, cs - 2 * pad, 1, px + pad, py, cs - 2 * pad, pad);
+  page.x.drawImage(page.c, px + pad, py + cs - pad - 1, cs - 2 * pad, 1, px + pad, py + cs - pad, cs - 2 * pad, pad);
+  page.tex.needsUpdate = true;
+  const S = ATLAS.size, cell = { page, u0: (px + pad) / S, u1: (px + cs - pad) / S, v0: 1 - (py + cs - pad) / S, v1: 1 - (py + pad) / S };
+  ATLAS.byTex.set(tex.uuid, cell);
+  return cell;
 }
+// UVs (mit Textur-Versatz/Wiederholung) ins Feld der Sammeltextur umrechnen – nur wenn sie in 0…1 liegen
+function toAtlas(g, tex, cell) {
+  const uv = g.attributes.uv, n = uv.count, ox = tex.offset.x, oy = tex.offset.y, rx = tex.repeat.x, ry = tex.repeat.y;
+  if (tex.rotation) return false;
+  const flip = !tex.flipY;
+  const out = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    let u = uv.getX(i) * rx + ox, v = uv.getY(i) * ry + oy;
+    if (u < -0.002 || u > 1.002 || v < -0.002 || v > 1.002) return false;
+    u = Math.min(1, Math.max(0, u)); v = Math.min(1, Math.max(0, v));
+    if (flip) v = 1 - v;
+    out[i * 2] = cell.u0 + u * (cell.u1 - cell.u0); out[i * 2 + 1] = cell.v0 + v * (cell.v1 - cell.v0);
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(out, 2));
+  return true;
+}
+const sharedMats = new Map();
+function sharedMaterial(key, src, page) {
+  const k = key + (page ? '@' + page.id : '');
+  if (!sharedMats.has(k)) sharedMats.set(k, makeShared(src, page ? { map: page.tex } : {}));
+  return sharedMats.get(k);
+}
+const colorAttr = (g, c) => { const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); };
 export function bakeInto(root, parent) {
   root.updateMatrixWorld(true);
   const groups = new Map();
@@ -84,12 +136,13 @@ export function bakeInto(root, parent) {
     g.applyMatrix4(o.matrixWorld);
     if (o.matrixWorld.determinant() < 0) { const idx = g.index.array; for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 2]; idx[i + 2] = t; } }
     let mat = o.material;
-    const key = plainKey(mat);
-    if (key) {
-      const c = mat.color, n = g.attributes.position.count, col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      mat = plainMaterial(key, mat);
+    const key = sharedKey(mat);
+    if (key && !mat.map) {                      // einfarbig: Farbe als Eckenfarbe
+      colorAttr(g, mat.color);
+      mat = sharedMaterial(key, mat, null);
+    } else if (key && mat.map && !mat.map.isVideoTexture && src.attributes.uv) {
+      const cell = atlasCell(mat.map);          // Bild: in die Sammeltextur
+      if (cell && toAtlas(g, mat.map, cell)) { colorAttr(g, mat.color); mat = sharedMaterial(key, mat, cell.page); }
     }
     if (!groups.has(mat)) groups.set(mat, []);
     groups.get(mat).push(g);
@@ -169,7 +222,7 @@ export function createKit(ctx) {
   const R = rng(ctx.seed ?? 11);
   const kit = { R, stats, structure, leaves, glow, base };
 
-  kit.vbox = (x0, y0, z0, x1, y1, z1, hex) => structure.push(colorize(new THREE.BoxGeometry(Math.max(0.001, Math.abs(x1 - x0)), Math.max(0.001, y1 - y0), Math.max(0.001, Math.abs(z1 - z0))).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), hex));
+  kit.vbox = (x0, y0, z0, x1, y1, z1, hex) => structure.push(colorize(new THREE.BoxGeometry(Math.max(0.001, Math.abs(x1 - x0)), Math.max(0.001, y1 - y0), Math.max(0.001, Math.abs(z1 - z0))).translate((x0 + x1) / 2, base + (y0 + y1) / 2, (z0 + z1) / 2), hex));   // y relativ zum Geschossboden
   kit.geo = (g, hex) => structure.push(colorize(g, hex));
   kit.collide = (x0, x1, z0, z1, y1 = 2.4, y0 = 0) => colliders.push({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minY: base + y0, maxY: base + y1, minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1) });
   kit.zone = (name) => { if (!zones.has(name)) { const g = new THREE.Group(); zones.set(name, g); } return zones.get(name); };
@@ -539,7 +592,14 @@ export function createKit(ctx) {
   kit.finalize = () => {
     let draws = 0;
     stats.zones = {};
-    for (const [name, g] of zones) { const d = bakeInto(g, group); stats.zones[name] = d; draws += d; }
+    for (const [name, g] of zones) {
+      // jede Abteilung in eine eigene Gruppe: weit entfernte Abteilungen werden nicht gezeichnet (cull)
+      const zg = new THREE.Group(); zg.name = 'zone:' + name; group.add(zg);
+      const d = bakeInto(g, zg); stats.zones[name] = d; draws += d;
+      const box = new THREE.Box3().setFromObject(zg);
+      const far = ctx.farOf?.(name) ?? 24;
+      containers.push({ zg, box, far });
+    }
     const st = new THREE.Mesh(mergeGeometries(structure), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
     st.receiveShadow = true; group.add(st);
     if (leaves.length) group.add(new THREE.Mesh(mergeGeometries(leaves.map(clean)), new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.8 })));
@@ -554,6 +614,9 @@ export function createKit(ctx) {
     stats.bakedDraws = draws;
     return stats;
   };
+  // Abteilungen außerhalb ihrer Sichtweite ausblenden (Abstand Kamera → Hülle der Abteilung)
+  const containers = [];
+  kit.cull = (cam) => { for (const c of containers) c.zg.visible = c.box.distanceToPoint(cam) < c.far; };
   kit.flush = () => { for (const a of [atlasA, atlasB]) if (a.dirty) { a.tex.needsUpdate = true; a.dirty = false; } };
   return kit;
 }
