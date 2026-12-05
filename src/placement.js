@@ -8,6 +8,7 @@ import { FLOORS, floorOf } from './interior.js';
 // Bodenhöhe (Oberkante Belag) und Decke der Etage, in der ein Punkt liegt
 const floorY = (y) => FLOORS[floorOf(y + 0.3)].y + 0.004;
 const ceilAt = (y) => FLOORS[floorOf(y + 0.3)].ceil;
+const _v2 = new THREE.Vector3();
 const _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 export function placedRoot(obj) {
@@ -248,17 +249,41 @@ export class Placement {
       return { ok: false, reason: 'Stell es auf ein Möbelstück, eine Fensterbank oder den Boden.' };
     }
 
-    // Wandobjekte
-    if (surf?.kind !== 'wall' || Math.abs(_n.y) > 0.3) return { ok: false, reason: 'Das kommt an eine Wand.' };
+    // Wandobjekte (Bilder, Spiegel, Wandleuchten …): frei über die ganze Wand verteilt, auch übereinander
+    let wh = h, wsurf = surf;
+    if (p.place === 'wall' && root && root.userData.product.place === 'wall') {
+      // auf ein hängendes Bild gezielt → die Wand dahinter nehmen
+      const behind = hits.find((x) => x.object.userData.surface?.kind === 'wall');
+      if (behind) { wh = behind; wsurf = behind.object.userData.surface; _n.copy(behind.face.normal).transformDirection(behind.object.matrixWorld); }
+    }
+    if (wsurf?.kind !== 'wall' || Math.abs(_n.y) > 0.3) return { ok: false, reason: 'Das kommt an eine Wand.' };
     const wry = Math.atan2(_n.x, _n.z);
     if (p.place === 'wall') {
-      const proto = this.protoSize(p);
-      const pos = h.point.clone().addScaledVector(_n, 0.004);
-      const base = surf.room?.y ?? FY;
-      pos.y = THREE.MathUtils.clamp(pos.y, base + proto.h / 2 + 0.3, (surf.room?.ceil ?? CEIL) - proto.h / 2 - 0.05);
+      const proto = moving ? moving.userData : this.protoSize(p);
+      const pos = wh.point.clone().addScaledVector(_n, 0.004);
+      const base = wsurf.room?.y ?? FY;
+      pos.y = THREE.MathUtils.clamp(pos.y, base + proto.h / 2 + 0.12, (wsurf.room?.ceil ?? CEIL) - proto.h / 2 - 0.03);
+      if (this.wallOverlap(pos, wry, proto, moving)) return { ok: false, reason: 'Da hängt schon etwas.', pos, ry: wry };
       return { ok: true, pos, ry: wry, parent: null, opts: {} };
     }
     return { ok: false, reason: 'Das kommt an eine Wand.' };
+  }
+
+  // Überlappt ein Wandobjekt (Mitte pos, Blickrichtung ry) ein anderes an derselben Wand?
+  wallOverlap(pos, ry, proto, moving) {
+    const tx = Math.cos(ry), tz = -Math.sin(ry);            // waagrechte Richtung entlang der Wand
+    const w = proto.w ?? 0.4, hh = proto.h ?? 0.4;
+    for (const o of this.objects.values()) {
+      if (o === moving || o.userData.product.place !== 'wall' || !o.visible) continue;
+      const q = o.getWorldPosition(_v2);
+      const dry = Math.atan2(Math.sin(worldYaw(o) - ry), Math.cos(worldYaw(o) - ry));
+      if (Math.abs(dry) > 0.2) continue;
+      const nx = Math.sin(ry), nz = Math.cos(ry);
+      if (Math.abs((q.x - pos.x) * nx + (q.z - pos.z) * nz) > 0.08) continue;   // andere Wand
+      const along = Math.abs((q.x - pos.x) * tx + (q.z - pos.z) * tz), up = Math.abs(q.y - pos.y);
+      if (along < (w + (o.userData.w ?? 0.4)) / 2 - 0.01 && up < (hh + (o.userData.h ?? 0.4)) / 2 - 0.01) return true;
+    }
+    return false;
   }
 
   // Gardinenstange / Vorhang: auf eine Wand oder direkt aufs Fenster zielen → am Fenster einrasten
