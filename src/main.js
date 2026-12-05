@@ -6,7 +6,7 @@ import { createAvatar } from './avatar.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Interaction, restoreSurfaces } from './interaction.js';
 import { InventoryUI } from './inventory.js';
-import { SaveGame } from './savegame.js';
+import { SaveGame, GuestGame } from './savegame.js';
 import { Actions } from './actions.js';
 import { Saves } from './saves.js';
 import { SavesUI } from './savesui.js';
@@ -17,6 +17,9 @@ import { Shop, ProductDialog } from './shop.js';
 import { createEmployee, AskDialog } from './employee.js';
 import { Guide } from './guide.js';
 import { initPlantShop } from './plantshop.js';
+import { Net, cleanCode } from './net.js';
+import { RemotePlayers } from './remote.js';
+import { MultiplayerUI } from './mpui.js';
 
 const $ = (id) => document.getElementById(id);
 const overlay = $('overlay');
@@ -51,7 +54,7 @@ const controls = new PointerLockControls(camera, document.body);
 camera.lookAt(0, 1.6, 0);
 
 // Spielfigur: in der Ego-Sicht unsichtbar, nur im Spiegel (und als Schatten) zu sehen
-const avatar = await createAvatar();
+let avatar = await createAvatar();   // let: Gäste ziehen beim Beitreten ihr Outfit an
 scene.add(avatar.root);
 avatar.setHidden(true);
 // Echte Spiegel zeigen die Spielfigur. Damit es nicht ruckelt, spiegelt immer nur EIN Spiegel wirklich:
@@ -103,15 +106,20 @@ function pickMirror() {
 }
 registerMirror(world.mirror);
 
-// Inventar + gespeicherter Spielstand
+// Inventar + gespeicherter Spielstand. Mit ?raum=CODE ist man zu Gast: Haus und Inventar kommen von der Gastgeberin.
+const roomCode = cleanCode(new URLSearchParams(location.search).get('raum'));
+const guest = !!roomCode;
 const saves = new Saves();
-const game = new SaveGame(saves);
+const game = guest ? new GuestGame() : new SaveGame(saves);
 const inventory = game.inventory;
 restoreSurfaces(world, game.house.surfaces);
 const placement = new Placement(world, game.house, { scene, onMirror: registerMirror });
 placement.restore();
-// alle Änderungen an Haus und Inventar laufen über Aktionen (später auch übers Netz)
+// alle Änderungen an Haus und Inventar laufen über Aktionen (im Mehrspieler auch übers Netz)
 const actions = new Actions({ game, placement, world });
+// Mehrspieler: Figuren der anderen, Verbindung
+const remotes = new RemotePlayers(scene);
+const net = new Net({ game, actions, placement, world, remotes, hooks: {} });
 // Spiegelwand im Baumarkt: auch dort sieht man sich im nächsten Spiegel
 for (const m of world.store.mirrorSurfaces || []) placement.realMirrors(m, 512);
 const invUI = new InventoryUI(inventory);
@@ -140,7 +148,7 @@ function openInventory(opts = {}) {
       closeInventory(true);
       if (opts.target) {
         // direkt auf die angeklickte Fläche legen, danach weiter verlegen
-        if (interaction.layHere(opts.target, p)) interaction.startWith(p, variant, key);
+        interaction.layHere(opts.target, p).then((ok) => { if (ok) interaction.startWith(p, variant, key); });
       } else {
         interaction.startWith(p, variant, key);
       }
@@ -189,6 +197,18 @@ function showPause() {
 }
 
 const interaction = new Interaction(camera, world, ui, inventory, placement, actions, { openInventory, toast });
+// Sperren (wer hält gerade welches Möbel) gibt es nur, solange man zusammen spielt
+interaction.locks = {
+  holder: (uid) => (net.active && net.lockApi ? net.lockApi.holder(uid) : null),
+  grab: async (uid) => (net.active && net.lockApi ? net.lockApi.grab(uid) : true),
+  release: (uid) => { if (net.active && net.lockApi) net.lockApi.release(uid); },
+};
+// nach jeder Änderung (auch von anderen): Inventar-Fenster und Modus-Anzeige auffrischen
+function othersChanged() {
+  interaction.othersChanged();
+  if (invUI.isOpen) invUI.render();
+}
+actions.onApplied((a) => { if (a.by !== actions.me || invUI.isOpen) othersChanged(); });
 
 // Baumarkt: Angestellte Lena, Suchfenster und Wegweiser (Pfeile am Boden)
 const employee = await createEmployee(scene, world, camera, ui);
@@ -238,8 +258,41 @@ addEventListener('keydown', (e) => {
 });
 
 loading.hidden = true;
-startBtn.hidden = false;
-const savesUI = new SavesUI(saves, game.slot);
+const mpUI = new MultiplayerUI({
+  net, saves, slot: game.slot,
+  hooks: {
+    toast,
+    othersChanged,
+    // Fenster schließen, Maus freigeben, Menü zeigen (z. B. Verbindung weg)
+    pause: () => {
+      if (uiMode === 'inventory') invUI.close();
+      if (uiMode === 'dialog') dialog.close();
+      if (uiMode === 'ask') ask.close();
+      uiMode = null;
+      interaction.exitMode();
+      if (controls.isLocked) controls.unlock();
+      showPause();
+    },
+    // eigene Figur (Spiegel, Schatten) im gewählten Outfit
+    onOutfit: async (outfit) => {
+      const next = await createAvatar({ outfit });
+      next.setHidden(true);
+      scene.remove(avatar.root);
+      scene.add(next.root);
+      avatar = next;
+      window.game.avatar = next;
+    },
+    started: () => { startBtn.hidden = false; startBtn.textContent = 'Losspielen'; },
+  },
+});
+let savesUI = null;
+if (guest) {
+  mpUI.initGuest(roomCode);
+} else {
+  startBtn.hidden = false;
+  savesUI = new SavesUI(saves, game.slot);
+  mpUI.initHost();
+}
 
 startBtn.addEventListener('click', () => lockPointer());
 controls.addEventListener('lock', () => {
@@ -262,12 +315,16 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   player.update(dt, controls.isLocked);
-  world.update(dt, camera, player.pos);
+  const others = remotes.positions();
+  world.update(dt, camera, player.pos, others);
 
   camera.getWorldDirection(fwd);
-  avatar.update(dt, player.pos, Math.atan2(-fwd.x, -fwd.z), player.bobPhase, player.moving);
+  const yaw = Math.atan2(-fwd.x, -fwd.z);
+  avatar.update(dt, player.pos, yaw, player.bobPhase, player.moving);
+  remotes.update(dt);
+  net.tick(player.pos, yaw);
   interaction.update(dt, controls.isLocked);
-  placement.update(dt, player.pos);
+  placement.update(dt, player.pos, others);
   employee.update(dt, controls.isLocked && !interaction.mode, player.pos);
   shop.update(dt, controls.isLocked && !employee.hovered);
   guide.update(dt, player.pos);
@@ -291,4 +348,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // für Tests/Debugging
-window.game = { saves, savesUI, game, actions, scene, camera, player, world, renderer, avatar, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };
+window.game = { saves, savesUI, game, actions, net, remotes, mpUI, scene, camera, player, world, renderer, avatar, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };

@@ -1,5 +1,5 @@
 // Alle Änderungen an Haus und Inventar laufen als Aktionen: kleine JSON-Objekte, die sich speichern und
-// (später im Mehrspieler) übers Netz schicken lassen. Wer die Aktion auslöst, steht in action.by.
+// im Mehrspieler übers Netz schicken lassen. Wer die Aktion auslöst, steht in action.by.
 //
 //   { type: 'buy',    by, key, units }           Artikel ins Inventar (Baumarkt, Pflanzenladen)
 //   { type: 'lay',    by, surface, product }      Boden verlegen / Wand streichen oder tapezieren
@@ -7,40 +7,52 @@
 //   { type: 'move',   by, uid, fields }           Objekt verschieben (fields aus placement.poseFields)
 //   { type: 'remove', by, uid }                   Objekt (mit allem, was darauf steht) ins Inventar von by
 //
-// apply() prüft die Aktion, ändert Haus + Inventar und baut die Szene um. Ergebnis: { ok, reason?, … }.
+// Allein oder als Gastgeberin: apply() prüft die Aktion, ändert Haus + Inventar und baut die Szene um.
+// Als Gast: dispatch() fragt die Gastgeberin (remote), die entscheidet; danach wird lokal nachgezogen.
+// Ergebnis immer: { ok, reason?, … }.
 import { byId, parseKey } from './products.js';
 import { applyProduct } from './interaction.js';
 
 export const ME = 'ich';
 
 export class Actions {
-  // game: SaveGame, placement: Placement, world: Welt (Flächen)
+  // game: SaveGame oder GuestGame, placement: Placement, world: Welt (Flächen)
   constructor({ game, placement, world }) {
     this.game = game;
     this.placement = placement;
     this.world = world;
     this.me = ME;
+    this.remote = null;           // Gast: async (action) => Ergebnis der Gastgeberin (net.js)
+    this.guard = null;            // Gastgeberin: (action) => Grund zum Ablehnen oder null (Sperren)
+    this.beforeSurface = null;    // (mesh) => vor dem Neugestalten einer Fläche (Vorschau aufräumen)
     this.listeners = [];
     this.surfaceById = new Map(world.surfaces.map((m) => [m.userData.surface.id, m]));
   }
 
-  // Inventar einer Person (im Einzelspiel gibt es nur das eigene)
-  inventoryOf(who) { return who === this.me ? this.game.inventory : null; }
-
-  // nach jeder ausgeführten Aktion: fn(action, result)
-  onApplied(fn) { this.listeners.push(fn); }
-
-  // Aktion der Spielerin am eigenen Gerät
-  dispatch(action) {
-    return this.apply({ ...action, by: this.me });
+  // Inventar einer Person: das eigene oder (als Gastgeberin) das einer Mitspielerin
+  inventoryOf(who) {
+    if (who === this.me) return this.game.inventory;
+    return this.game.guests.get(who)?.inventory || null;
   }
 
-  apply(a) {
-    const inv = this.inventoryOf(a.by);
-    const r = this.run(a, inv);
+  // nach jeder ausgeführten Aktion: fn(action, result, origin) – origin: Peer, von dem sie kam (oder null)
+  onApplied(fn) { this.listeners.push(fn); }
+
+  // Aktion am eigenen Gerät; liefert ein Promise mit dem Ergebnis
+  async dispatch(action) {
+    const a = { ...action, by: this.me };
+    if (this.remote) return this.remote(a);
+    return this.apply(a);
+  }
+
+  // trusted: von der Gastgeberin schon geprüft (Gast zieht nach) → Sperren nicht nochmal prüfen
+  apply(a, { origin = null, trusted = false } = {}) {
+    const why = !trusted && this.guard?.(a);
+    if (why) return { ok: false, reason: why };
+    const r = this.run(a, this.inventoryOf(a.by));
     if (r.ok) {
       this.game.save();
-      for (const fn of this.listeners) fn(a, r);
+      for (const fn of this.listeners) fn(a, r, origin);
     }
     return r;
   }
@@ -48,7 +60,7 @@ export class Actions {
   run(a, inv) {
     switch (a.type) {
       case 'buy': {
-        if (!parseKey(a.key) || !(a.units > 0)) return { ok: false, reason: 'Unbekannter Artikel.' };
+        if (!parseKey(a.key) || !(a.units > 0) || a.units > 1000) return { ok: false, reason: 'Unbekannter Artikel.' };
         inv?.give(a.key, a.units);
         return { ok: true };
       }
@@ -57,6 +69,7 @@ export class Actions {
         if (!mesh || !p) return { ok: false, reason: 'Unbekannte Fläche.' };
         if (mesh.userData.surface.productId === p.id) return { ok: false, reason: 'Das liegt hier schon.' };
         if (inv && !inv.use(p.id, 1)) return { ok: false, reason: `Kein „${p.name}“ mehr übrig.` };
+        this.beforeSurface?.(mesh);
         applyProduct(mesh, p);
         this.game.house.surfaces[a.surface] = p.id;
         return { ok: true, mesh };
@@ -78,7 +91,7 @@ export class Actions {
         const recs = this.placement.remove(a.uid);
         if (!recs.length) return { ok: false, reason: 'Das ist nicht mehr da.' };
         for (const rec of recs) inv?.give(rec.key, 1);
-        return { ok: true, count: recs.length };
+        return { ok: true, count: recs.length, uids: recs.map((r) => r.uid) };
       }
     }
     return { ok: false, reason: 'Unbekannte Aktion.' };

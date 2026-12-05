@@ -144,6 +144,46 @@
     .save-row button.play { padding: 6px 16px; font-size: 14px; }
     #save-msg { min-height: 20px; color: #ff9bb8; font: italic 500 15px var(--f-text); }
 
+    /* ------------------------------------------------------------ Mehrspieler */
+    #mp-line[hidden], #guest-line[hidden], #mp-active[hidden], #mp-setup[hidden], #players[hidden], #lost-wait[hidden] { display: none; }
+    #mp-line, #guest-line { margin-top: 4px; font-size: 17px; color: var(--ink-dim); }
+    #guest-line b, #mp-line b { color: var(--rose); text-shadow: var(--glow-soft); }
+    #mp-line button.link, #guest-line button.link { padding: 0; font-size: 16px; }
+    #invite, #join, #lost { width: min(560px, calc(100vw - 72px)); box-sizing: border-box; }
+    #invite h2, #join h2, #lost h2 { margin: 0; font: 400 50px/1.1 var(--f-script); color: var(--rose); text-shadow: var(--glow), 0 2px 3px #000; }
+    .mp-text { margin: 0 0 12px; color: var(--ink-dim); font-size: 17px; }
+    .mp-text b { color: var(--rose); }
+    .mp-field { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 0 0 14px; }
+    .mp-field label { color: var(--ink-dim); }
+    input.mp-input {
+      font: 600 18px var(--f-text); color: var(--ink); padding: 8px 12px; outline: none; border-radius: 4px; width: 240px;
+      background: #0f0d12; border: 1px solid #4d4558; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--iron);
+    }
+    input.mp-input:focus { border-color: #d77bd0; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--iron), 0 0 10px rgba(240, 100, 210, 0.45); }
+    #mp-link { width: 100%; box-sizing: border-box; font-size: 15px; text-align: center; }
+    .mp-code { font: 700 30px var(--f-deco); letter-spacing: 0.18em; color: var(--rose); text-shadow: var(--glow); margin: 4px 0 8px; }
+    .mp-row { display: flex; gap: 10px; justify-content: center; margin: 10px 0; }
+    .mp-row button { padding: 9px 20px; font-size: 15px; }
+    .mp-status { min-height: 22px; margin: 8px 0 4px; font: italic 500 16px var(--f-text); color: var(--lilac); }
+    .mp-status.bad { color: #ff9bb8; }
+    .mp-people { list-style: none; padding: 0; margin: 6px 0 10px; color: var(--ink); }
+    .mp-people li { padding: 2px 0; }
+    .mp-people li small { color: var(--ink-faint); font-style: italic; }
+    #join-outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0 0 14px; }
+    #join-outfits button {
+      display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; font: 700 13px var(--f-deco); letter-spacing: 0.03em;
+    }
+    #join-outfits button.active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 0 2px var(--pink), 0 0 0 3px var(--iron), 0 0 16px rgba(255, 100, 210, 0.6); color: #fff; }
+    #join-outfits .sws { display: flex; gap: 3px; }
+    .sw { display: inline-block; width: 18px; height: 26px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+    #players {
+      position: fixed; right: 16px; top: 16px; pointer-events: none; padding: 6px 12px; text-align: right;
+      background: linear-gradient(270deg, rgba(14, 10, 18, 0.8) 60%, rgba(14, 10, 18, 0)); font: 600 15px var(--f-text); color: var(--ink);
+      text-shadow: 0 1px 3px #000; border-right: 2px solid rgba(205, 170, 255, 0.4);
+    }
+    #players .label { font: 700 10px var(--f-deco); letter-spacing: 0.08em; color: var(--lilac); text-shadow: var(--glow-soft); }
+    #players small { color: var(--ink-faint); font-style: italic; }
+
     /* ------------------------------------------------------------ HUD */
     #crosshair {
       position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
@@ -343,6 +383,41 @@
       <div><button id="save-back" class="link">Zurück</button></div>
       <input type="file" id="save-file" accept=".json,application/json" hidden>
     </div>
+    <div id="invite" class="panel frame" hidden>
+      <h2>Freunde einladen</h2>
+      <div class="divider"></div>
+      <div id="mp-setup">
+        <p class="mp-text">Deine Freunde kommen über einen Link in dieses Haus – vom eigenen Gerät aus, egal wo.
+          Alle haben ihr eigenes Inventar; alles wird in deinem Spielstand gespeichert. Lass das Spiel offen, solange ihr spielt.</p>
+        <div class="mp-field"><label for="mp-name">Dein Name</label><input id="mp-name" class="mp-input" maxlength="24" autocomplete="off"></div>
+        <button id="mp-start" class="ornate">Einladung starten</button>
+      </div>
+      <div id="mp-active" hidden>
+        <p class="mp-text">Schick diesen Link an deine Freunde:</p>
+        <div class="mp-code" id="mp-code"></div>
+        <input id="mp-link" class="mp-input" readonly>
+        <div class="mp-row"><button id="mp-copy">Link kopieren</button><button id="mp-stop">Einladung beenden</button></div>
+        <div class="mp-status" id="mp-status"></div>
+        <ul class="mp-people" id="mp-people"></ul>
+      </div>
+      <div><button id="mp-back" class="link">Zurück</button></div>
+    </div>
+    <div id="join" class="panel frame" hidden>
+      <h2>Du bist eingeladen!</h2>
+      <div class="divider"></div>
+      <p class="mp-text">Haus-Code <b id="join-code"></b>. Wie heißt du, und was ziehst du an?</p>
+      <div class="mp-field"><label for="join-name">Dein Name</label><input id="join-name" class="mp-input" maxlength="24" autocomplete="off"></div>
+      <div id="join-outfits"></div>
+      <button id="join-go" class="ornate">Beitreten</button>
+      <div class="mp-status" id="join-status"></div>
+      <div><button id="join-alone" class="link">Lieber allein in meinem eigenen Haus spielen</button></div>
+    </div>
+    <div id="lost" class="panel frame" hidden>
+      <h2 id="lost-title">Verbindung weg</h2>
+      <div class="divider"></div>
+      <p class="mp-text" id="lost-text"></p>
+      <div class="mp-row"><button id="lost-wait">Weiter warten</button><button id="lost-leave">Zu meinen Spielständen</button></div>
+    </div>
     <div id="menu" class="panel frame">
       <h1>Mein Zuhause</h1>
       <p class="sub">Meilenstein 5 · Beratung im Möbelhaus „Heimelig“</p>
@@ -362,6 +437,8 @@
       <div id="loading">Welt wird gebaut …</div>
       <button id="start" class="ornate" hidden>Losspielen</button>
       <div id="save-line" hidden>Spielstand: <b id="save-name"></b> · <button id="save-manage" class="link">wechseln / neu</button></div>
+      <div id="mp-line" hidden><span id="mp-line-text"></span><button id="mp-invite" class="link">Freunde einladen</button></div>
+      <div id="guest-line" hidden>Zu Gast bei <b id="guest-host"></b> · <button id="guest-leave" class="link">Spiel verlassen</button></div>
       <div id="error"></div>
       <div class="credits">Spielfigur erstellt mit MakeHuman/MPFB (CC0). „Daisy Hair“ und „Gored Elephant Pants“ von Elvaerwyn,
         „Tennis Shoes“ von punkduck (CC-BY, MakeHuman Community). 3D: three.js (MIT).
@@ -369,6 +446,7 @@
     </div>
   </div>
   <div id="hud" hidden>
+    <div id="players" hidden></div>
     <div id="crosshair"></div>
     <div id="hint"><kbd>I</kbd> Inventar · Das Möbelhaus „Heimelig“ liegt rechts die Hauptstraße entlang. Lena an der Info-Theke hilft beim Suchen.</div>
     <div id="guide" class="frame small" hidden>

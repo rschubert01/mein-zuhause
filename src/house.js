@@ -712,8 +712,9 @@ export function buildHouse({ scene, group, box, part, smoothParts, colliders, M,
   const interior = buildInterior({ scene, group, box, M, openings, worldUV, hole: HOLE, bench: mergeGeometries(benchParts, false) });
 
   // Haustür öffnet sich, wenn man davor steht (innen oder außen)
-  function update(dt, playerPos) {
-    const near = Math.abs(playerPos.x) < 1.6 && playerPos.z > -2.2 && playerPos.z < 2.2 && playerPos.y < 1;
+  function update(dt, playerPos, others = []) {
+    const at = (p) => Math.abs(p.x) < 1.6 && p.z > -2.2 && p.z < 2.2 && p.y < 1;
+    const near = at(playerPos) || others.some(at);
     for (const l of front.leaves) {
       l.angle += ((near ? 1.45 : 0) - l.angle) * Math.min(1, dt * 4);
       l.pivot.rotation.y = -l.side * l.angle;

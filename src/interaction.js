@@ -14,11 +14,24 @@ function surfaceMaterial(p) {
   return m;
 }
 export function applyProduct(mesh, p) {
-  mesh.material.dispose();
-  mesh.material = surfaceMaterial(p);
   const s = mesh.userData.surface;
+  // Rohzustand merken, damit sich die Fläche zurücksetzen lässt (Mehrspieler: Haus neu übernehmen)
+  if (!s.base) s.base = { material: mesh.material, label: s.material };
+  else mesh.material.dispose();
+  mesh.material = surfaceMaterial(p);
   s.productId = p.id;
   s.material = p.name;
+}
+export function resetSurfaces(world) {
+  for (const m of world.surfaces) {
+    const s = m.userData.surface;
+    if (!s.base) continue;
+    if (m.material !== s.base.material) m.material.dispose();
+    m.material = s.base.material;
+    s.material = s.base.label;
+    delete s.productId;
+    delete s.base;
+  }
 }
 export function restoreSurfaces(world, surfaces) {
   for (const m of world.surfaces) {
@@ -42,6 +55,10 @@ export class Interaction {
     this.placement = placement;
     this.actions = actions;
     this.hooks = hooks;           // { openInventory(opts), toast(text) }
+    this.locks = null;            // Mehrspieler: { holder(uid) → Name | null, grab(uid) → Promise<bool>, release(uid) }
+    this.pending = false;
+    // Vorschau aufräumen, bevor eine Fläche (auch von anderen) neu gestaltet wird
+    actions.beforeSurface = (mesh) => { if (this.preview?.mesh === mesh) this.clearPreview(); };
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 9;
     this.hovered = null;          // Fläche oder aufgestelltes Objekt unter dem Fadenkreuz
@@ -76,11 +93,19 @@ export class Interaction {
   }
 
   // ------------------------------------------------------------ Klicks
-  click() {
+  // Aktionen können (als Gast) einen Moment dauern: solange keine weiteren Klicks annehmen
+  async click() {
+    if (this.pending) return;
+    this.pending = true;
+    try { await this.handleClick(); } finally { this.pending = false; }
+  }
+
+  async handleClick() {
     const m = this.mode;
     if (m?.type === 'place') {
       if (!this.pose?.ok) { this.hooks.toast(this.pose?.reason || 'Hier geht das nicht.'); return; }
-      const r = this.actions.dispatch({ type: 'place', rec: this.placement.newRecord(m.key, this.placement.poseFields(this.pose)) });
+      const r = await this.actions.dispatch({ type: 'place', rec: this.placement.newRecord(m.key, this.placement.poseFields(this.pose)) });
+      if (this.mode !== m) return;
       if (!r.ok) { this.hooks.toast(r.reason); this.exitMode(); return; }
       const left = this.inv.count(m.key);
       this.hooks.toast(left > 0 ? `Aufgestellt! Noch ${left} Stück im Inventar.` : 'Aufgestellt!');
@@ -89,11 +114,14 @@ export class Interaction {
     }
     if (m?.type === 'move') {
       if (!this.pose?.ok) { this.hooks.toast(this.pose?.reason || 'Hier geht das nicht.'); return; }
-      const r = this.actions.dispatch({ type: 'move', uid: m.obj.userData.placed.uid, fields: this.placement.poseFields(this.pose) });
-      if (!r.ok) { this.hooks.toast(r.reason); this.exitMode(); return; }
+      const uid = m.obj.userData.placed.uid;
+      // gleich loslassen (Geist weg); das Objekt erscheint, sobald die Aktion durch ist
       this.mode = null;
       this.placement.clearGhost();
       this.updatePanel();
+      const r = await this.actions.dispatch({ type: 'move', uid, fields: this.placement.poseFields(this.pose) });
+      this.locks?.release(uid);
+      if (!r.ok) { this.hooks.toast(r.reason); this.restore(m.obj); }
       return;
     }
     const h = this.hovered;
@@ -102,7 +130,7 @@ export class Interaction {
       const s = h.userData.surface;
       if (!fits(s, m.p)) this.hooks.toast(m.p.kind === 'floor' ? (s.kind === 'ceiling' ? 'Das ist die Decke – hier passt kein Boden.' : 'Das ist eine Wand – hier passt kein Boden.') : 'Das ist ein Boden – hier passt keine Wandgestaltung.');
       else if (s.productId === m.p.id) this.hooks.toast('Das liegt hier schon.');
-      else this.layHere(h, m.p);
+      else await this.layHere(h, m.p);
       return;
     }
     if (!h) return;
@@ -110,7 +138,7 @@ export class Interaction {
       const s = h.userData.surface;
       this.hooks.openInventory({ kind: s.kind === 'ceiling' ? 'wall' : s.kind, target: h, targetLabel: `${s.room.name} · ${s.label}` });
     } else if (h.userData.placed) {
-      this.startMove(h);
+      await this.startMove(h);
     }
   }
 
@@ -125,31 +153,51 @@ export class Interaction {
     this.updatePanel();
   }
 
-  startMove(o) {
+  // Objekt aufnehmen; im Mehrspieler erst, wenn es niemand anderes hält
+  async startMove(o) {
     this.exitMode();
+    const uid = o.userData.placed.uid;
+    const holder = this.locks?.holder(uid);
+    if (holder) { this.hooks.toast(`${holder} hat das gerade in der Hand.`); return; }
     o.visible = false;
     this.placement.removeCollider(o);
-    this.mode = { type: 'move', obj: o, p: o.userData.product, variant: o.userData.variant };
+    const m = { type: 'move', obj: o, p: o.userData.product, variant: o.userData.variant };
+    this.mode = m;
     const q = o.getWorldQuaternion(new THREE.Quaternion());
     this.ry = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
     this.updatePanel();
+    if (this.locks && !(await this.locks.grab(uid))) {
+      if (this.mode === m) { this.mode = null; this.placement.clearGhost(); this.updatePanel(); }
+      this.restore(o);
+      this.hooks.toast(`${this.locks.holder(uid) || 'Jemand anderes'} hat das gerade in der Hand.`);
+    }
   }
 
-  putAway() {
-    const o = this.mode.obj;
-    const n = this.actions.dispatch({ type: 'remove', uid: o.userData.placed.uid }).count || 0;
+  // aufgenommenes Objekt wieder an seinen Platz (falls es noch im Haus ist)
+  restore(o) {
+    if (!this.placement.objects.has(o.userData.placed.uid)) return;
+    o.visible = true;
+    this.placement.addCollider(o);
+  }
+
+  async putAway() {
+    const m = this.mode, o = m.obj, uid = o.userData.placed.uid;
     this.mode = null;
     this.placement.clearGhost();
-    this.hooks.toast(n > 1 ? `Zurück ins Inventar gelegt (mit ${n - 1} Teil${n > 2 ? 'en' : ''}, das darauf stand).` : 'Zurück ins Inventar gelegt.');
     this.updatePanel();
+    const r = await this.actions.dispatch({ type: 'remove', uid });
+    this.locks?.release(uid);
+    if (!r.ok) { this.hooks.toast(r.reason); this.restore(o); return; }
+    const n = r.count;
+    this.hooks.toast(n > 1 ? `Zurück ins Inventar gelegt (mit ${n - 1} Teil${n > 2 ? 'en' : ''}, das darauf stand).` : 'Zurück ins Inventar gelegt.');
   }
 
-  layHere(mesh, p) {
+  async layHere(mesh, p) {
     const s = mesh.userData.surface;
     if (s.productId === p.id) { this.hooks.toast('Das liegt hier schon.'); return false; }
     if (this.inv.count(p.id) < 1) { this.hooks.toast(`Kein „${p.name}“ mehr übrig.`); this.exitMode(); return false; }
     this.clearPreview();
-    const r = this.actions.dispatch({ type: 'lay', surface: s.id, product: p.id });
+    const r = await this.actions.dispatch({ type: 'lay', surface: s.id, product: p.id });
     if (!r.ok) { this.hooks.toast(r.reason); return false; }
     const left = this.inv.count(p.id);
     if (left > 0) this.hooks.toast(`${verb(p)}! Reicht noch für ${unitText(p.kind, left)}.`);
@@ -161,13 +209,25 @@ export class Interaction {
   exitMode() {
     if (!this.mode) return;
     if (this.mode.type === 'move') {      // abbrechen: zurück an den alten Platz
-      this.mode.obj.visible = true;
-      this.placement.addCollider(this.mode.obj);
+      const o = this.mode.obj;
+      this.locks?.release(o.userData.placed.uid);
+      this.restore(o);
     }
     this.clearPreview();
     this.placement.clearGhost();
     this.mode = null;
     for (const m of this.world.surfaces) m.material.emissive.setRGB(0, 0, 0);
+    this.updatePanel();
+  }
+
+  // eine andere Person hat etwas geändert: läuft gerade etwas mit einem Objekt, das es nicht mehr gibt?
+  othersChanged() {
+    const m = this.mode;
+    if (m?.type === 'move' && !this.placement.objects.has(m.obj.userData.placed.uid)) {
+      this.mode = null;
+      this.placement.clearGhost();
+      this.hooks.toast('Das hat gerade jemand anderes weggeräumt.');
+    }
     this.updatePanel();
   }
 

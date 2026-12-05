@@ -372,15 +372,17 @@ export class Placement {
   }
 
   // Türen gehen auf, wenn man davorsteht (immer von einem weg)
-  update(dt, pos) {
+  // Türen gehen auf, wenn jemand davorsteht (others: Positionen der anderen Personen)
+  update(dt, pos, others = []) {
     for (const o of this.objects.values()) {
       if (o.userData.product.place !== 'door' || !o.visible) continue;
       if (o.userData.leaf === undefined) o.userData.leaf = o.getObjectByName('doorLeaf') || null;
       const leaf = o.userData.leaf;
       if (!leaf) continue;
       const st = o.userData.swing || (o.userData.swing = { a: 0, dir: 1 });
-      const near = Math.hypot(pos.x - o.position.x, pos.z - o.position.z) < 1.8 && Math.abs(pos.y - o.position.y) < 1.2;
-      if (near && st.a < 0.05) st.dir = o.worldToLocal(pos.clone()).z > 0 ? 1 : -1;
+      const by = [pos, ...others].find((q) => Math.hypot(q.x - o.position.x, q.z - o.position.z) < 1.8 && Math.abs(q.y - o.position.y) < 1.2);
+      const near = !!by;
+      if (near && st.a < 0.05) st.dir = o.worldToLocal(by.clone()).z > 0 ? 1 : -1;
       st.a += ((near ? 1.55 : 0) - st.a) * Math.min(1, dt * 5);
       leaf.rotation.y = st.dir * st.a;
     }
@@ -544,6 +546,12 @@ export class Placement {
     const gone = new Set(recs);
     this.house.placed = this.house.placed.filter((r) => !gone.has(r));
     return recs;
+  }
+
+  // alles aus der Szene nehmen (Mehrspieler: Haus neu übernehmen)
+  clear() {
+    for (const o of [...this.group.children]) if (o.userData?.placed) this.despawn(o);
+    this.objects.clear();
   }
 
   // nur aus der Szene nehmen (die Datensätze bleiben im Haus)

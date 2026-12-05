@@ -438,7 +438,8 @@ export function buildWorld(scene) {
   scene.add(clouds);
 
   // ------------------------------------------------------------ Update pro Frame
-  function update(dt, camera, playerPos) {
+  // others: Positionen der anderen Personen im Mehrspieler (Haustür geht auch für sie auf)
+  function update(dt, camera, playerPos, others = []) {
     sky.position.copy(camera.position);
     sunDisc.position.copy(camera.position).addScaledVector(sunDir, 1200);
     // Schatten-Kamera folgt dem Spieler
@@ -447,7 +448,7 @@ export function buildWorld(scene) {
     sun.target.position.set(cx, 0, cz);
     sun.position.set(cx, 0, cz).addScaledVector(sunDir, 150);
     city.update(dt, camera, playerPos);
-    house.update(dt, playerPos);
+    house.update(dt, playerPos, others);
     for (const c of clouds.children) {
       c.position.x += dt * 3;
       if (c.position.x > 650) c.position.x -= 1300;

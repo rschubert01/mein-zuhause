@@ -143,6 +143,18 @@ Starten: `./serve.sh` → http://localhost:8080
 |-----|--------|--------|
 | MP1 | Spielstände: wählen, neu (leeres Haus), umbenennen, löschen, Export/Import, Übernahme des alten Stands (`src/saves.js`, `src/savesui.js`) | ✅ fertig zum Testen |
 | MP2 | Umbau: Haus und Inventar getrennt (`src/savegame.js`), alle Änderungen als Aktionen (`src/actions.js`: buy, lay, place, move, remove) | ✅ fertig (keine sichtbare Änderung) |
-| MP3 | Verbindung + Figuren: Einladungslink, Beitreten mit Namen, sich laufen sehen | offen |
-| MP4 | Gemeinsames Haus: Stand beim Beitreten, Verlegen/Aufstellen synchron, Gast-Inventare, Sperren | offen |
-| MP5 | Robustheit: TURN-Notlösung, Verbindungsabbruch, Gastgeberin geht, Türen für Gäste | offen |
+| MP3 | Verbindung + Figuren: Einladungslink, Beitreten mit Namen + Outfit, sich laufen sehen, Namensschilder | ✅ fertig zum Testen |
+| MP4 | Gemeinsames Haus: Stand beim Beitreten, Verlegen/Aufstellen synchron, Gast-Inventare, Sperren | ✅ fertig zum Testen |
+| MP5 | Robustheit: Verbindungsabbruch + automatisches Wiederverbinden, Gastgeberin lädt neu (Einladung läuft weiter), Einladung beenden, Türen für Gäste, Hinweis bei Netzen ohne Direktverbindung | ✅ fertig zum Testen (TURN nur mit eigenem Konto, siehe unten) |
+
+**Umsetzung Mehrspieler:**
+- `src/net.js`: Verbindung (Trystero/Nostr, Raum `haus-CODE`, Code ist auch das Passwort). Nachrichten: `host`, `hello`
+  (Anfrage → ganzes Haus + Gast-Inventar), `act` (Anfrage → Aktion, Gastgeberin prüft), `applied`, `grab`/`release`/`locks`
+  (Möbel in der Hand), `players`, `pos` (bis 12×/s, Stillstand 1×/s), `bye`. `PROTOCOL` erhöhen, wenn sich Nachrichten ändern.
+- Gast-ID + Name + Outfit liegen im Browser (`mein-zuhause-spielerin`), der Haus-Code pro Spielstand im Spielstand-Verzeichnis
+  (gleicher Link funktioniert immer wieder). Einladung läuft nach Neuladen im selben Tab weiter (sessionStorage).
+- `src/remote.js`: Figuren der anderen (weich nachgeführt, Gang aus der Geschwindigkeit, Namensschild).
+- `src/outfits.js`: Kirschblüte, Mitternacht, Dark Academia, Meerjungfrau, Kupferglanz (Ombré-Haare, Drucke, Samt, Perlmutt, Metallic).
+- `src/mpui.js`: Fenster „Freunde einladen“, „Du bist eingeladen!“, „Verbindung weg / Spiel beendet“, Liste „Im Haus“.
+- **TURN:** Kostenlose öffentliche TURN-Server antworten nicht mehr (Open Relay getestet 12/2026). Klappt in einem Netz keine
+  direkte Verbindung, kommt ein Hinweis. Abhilfe: Gratis-Konto bei einem TURN-Anbieter, Zugangsdaten in `TURN` in net.js.
