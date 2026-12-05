@@ -257,7 +257,7 @@ export function buildStore(ctx) {
 
   // ------------------------------------------------------------ Eingangsbereich: Info-Theke, Wagen, Schilder
   // Info-Theke: Ring mit Durchgang nach hinten, innen steht die Angestellte
-  const DESK = new V3(L.MX1 + 6.0, 0.05, S.z0 + 4.2);
+  const DESK = new V3(EC + 4.1, 0.05, S.z0 + 2.9);          // rechts neben dem Eingang
   const ringShape = (r0, r1) => {
     const s = new THREE.Shape(), a0 = -Math.PI / 4, a1 = Math.PI * 1.25;   // offen nach hinten (+z)
     s.absarc(0, 0, r1, a0, a1, false);
@@ -289,12 +289,12 @@ export function buildStore(ctx) {
   // Einkaufswagen
   const cartParts = [];
   for (let i = 0; i < 5; i++) {
-    const x = L.MX0 - 3.0 + i * 0.25, z = S.z0 + 2.2;
+    const x = EC - 5.1 + i * 0.25, z = S.z0 + 1.6;
     cartParts.push(colorize(new THREE.BoxGeometry(0.55, 0.45, 0.8).translate(x, 0.7, z), 0xb8bec4));
     cartParts.push(colorize(new THREE.BoxGeometry(0.6, 0.04, 0.04).translate(x, 1.05, z + 0.45), 0xc8352a));
   }
   group.add(new THREE.Mesh(mergeGeometries(cartParts), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.35, transparent: true, opacity: 0.85 })));
-  colliders.push({ minX: L.MX0 - 3.4, maxX: L.MX0 - 1.6, minY: 0, maxY: 1.1, minZ: S.z0 + 1.7, maxZ: S.z0 + 2.7 });
+  colliders.push({ minX: EC - 5.5, maxX: EC - 3.7, minY: 0, maxY: 1.1, minZ: S.z0 + 1.1, maxZ: S.z0 + 2.1 });
 
   // ------------------------------------------------------------ Obergeschoss: Wohnräume (showroom.js)
   // Flur in der Mitte (dort kommt die Treppe an), davor und dahinter abgetrennte Räume mit großem Durchgang

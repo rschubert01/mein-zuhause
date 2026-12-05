@@ -185,35 +185,9 @@ class SignAtlas {
   }
 }
 
-// ---------------------------------------------------------------- Zusammenfassen nach Material
-export function bakeInto(root, parent) {
-  root.updateMatrixWorld(true);
-  const groups = new Map();
-  root.traverse((o) => {
-    if (!o.isMesh || !o.visible) return;
-    if (Array.isArray(o.material)) { const c = o.clone(); c.applyMatrix4(o.matrixWorld); c.castShadow = false; parent.add(c); return; }
-    const src = o.geometry, g = new THREE.BufferGeometry();
-    g.setAttribute('position', src.attributes.position.clone());
-    if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal.clone()); else g.computeVertexNormals();
-    g.setAttribute('uv', src.attributes.uv ? src.attributes.uv.clone() : new THREE.BufferAttribute(new Float32Array(src.attributes.position.count * 2), 2));
-    if (src.index) g.setIndex(src.index.clone());
-    else g.setIndex([...Array(src.attributes.position.count).keys()]);
-    g.applyMatrix4(o.matrixWorld);
-    if (o.matrixWorld.determinant() < 0) { const idx = g.index.array; for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 2]; idx[i + 2] = t; } }
-    if (!groups.has(o.material)) groups.set(o.material, []);
-    groups.get(o.material).push(g);
-  });
-  let draws = 0;
-  for (const [m, list] of groups) {
-    // in Blöcken zusammenfassen, damit einzelne Meshes nicht riesig werden
-    for (let i = 0; i < list.length; i += 400) {
-      const mesh = new THREE.Mesh(mergeGeometries(list.slice(i, i + 400)), m);
-      mesh.receiveShadow = true; mesh.castShadow = false;
-      parent.add(mesh); draws++;
-    }
-  }
-  return draws;
-}
+// Zusammenfassen nach Material: siehe market.js (gemeinsam für beide Geschosse)
+export { bakeInto } from './market.js';
+import { bakeInto } from './market.js';
 
 // Boden-/Wandmaterial für die Räume: nutzt das kleine Muster, das fürs Regal ohnehin erzeugt wird (kein Ruckeln)
 const lowCache = new Map();
