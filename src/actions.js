@@ -15,6 +15,15 @@ import { applyProduct } from './interaction.js';
 
 export const ME = 'ich';
 
+// Positionsdaten prüfen, bevor sie im Spielstand landen (kommen im Mehrspieler auch von anderen Geräten)
+const num = (v, max = 500) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+const optNum = (v) => v === undefined || v === null || num(v, 50);
+const optStr = (v) => v === undefined || v === null || (typeof v === 'string' && v.length <= 80);
+function validFields(f) {
+  return !!f && typeof f === 'object' && num(f.x) && num(f.y) && num(f.z) && num(f.ry, 1000)
+    && optStr(f.parent) && optStr(f.opening) && optStr(f.lamp) && optNum(f.w) && optNum(f.top) && optNum(f.depth);
+}
+
 export class Actions {
   // game: SaveGame oder GuestGame, placement: Placement, world: Welt (Flächen)
   constructor({ game, placement, world }) {
@@ -75,7 +84,7 @@ export class Actions {
         return { ok: true, mesh };
       }
       case 'place': {
-        if (!parseKey(a.rec?.key)) return { ok: false, reason: 'Unbekannter Artikel.' };
+        if (!parseKey(a.rec?.key) || !validFields(a.rec) || typeof a.rec.uid !== 'string' || a.rec.uid.length > 40) return { ok: false, reason: 'Unbekannter Artikel.' };
         if (inv && inv.count(a.rec.key) < 1) return { ok: false, reason: 'Nichts mehr davon im Inventar.' };
         const rec = { ...a.rec };
         const o = this.placement.add(rec);
@@ -84,6 +93,7 @@ export class Actions {
         return { ok: true, obj: o };
       }
       case 'move': {
+        if (!validFields(a.fields)) return { ok: false, reason: 'Hier geht das nicht.' };
         const o = this.placement.moveTo(a.uid, a.fields);
         return o ? { ok: true, obj: o } : { ok: false, reason: 'Das ist nicht mehr da.' };
       }
