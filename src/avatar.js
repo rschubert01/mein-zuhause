@@ -61,6 +61,8 @@ export async function createFigure({ tint = {} } = {}) {
 // z spreizt (links gespiegelt). mode: 'relax' = locker hängend, Finger leicht gebeugt und beieinander,
 // Daumen an den Zeigefinger angelegt; 'open' = Ruhestellung (z. B. Winken); 'point' = Zeigefinger gestreckt.
 // Das Handgelenk wird nur bei 'relax' abgewinkelt (Hand hängt sonst nach vorn statt nach unten).
+// Beine näher zusammen (Bogenmaß): im Stand / zusätzlich beim Gehen; LEG_SIGN: Drehrichtung „nach innen“
+const LEG_IN = 0.09, LEG_IN_WALK = 0.04, LEG_SIGN = -1;
 const FINGERS = { index: [0.3, 0.25], middle: [0.32, 0.02], ring: [0.36, -0.15], pinky: [0.4, -0.38] };
 export function handPose(pose, side, mode = 'relax') {
   const m = side === 'l' ? -1 : 1, open = mode === 'open';
@@ -98,7 +100,8 @@ export async function createAvatar({ outfit = null } = {}) {
     leg('l', phase, k);
     leg('r', phase + Math.PI, k);
     // gespreizte Beine sind kürzer: Körper so weit absenken, dass der Standfuß den Boden berührt
-    model.position.y = -(1 - Math.cos(0.42 * s * k)) * 0.85;
+    // (nach innen gedrehte Beine sind ein paar Millimeter kürzer → wieder anheben)
+    model.position.y = -(1 - Math.cos(0.42 * s * k)) * 0.85 + (1 - Math.cos(LEG_IN + LEG_IN_WALK * k)) * 0.81;
     // Becken dreht mit dem vorderen Bein mit, Oberkörper gegengleich; leichtes Auf und Ab im Rhythmus
     poseM('pelvis', 0, -s * 0.09 * k, 0);
     poseM('spine_01', 0, s * 0.04 * k, 0);
@@ -111,17 +114,20 @@ export async function createAvatar({ outfit = null } = {}) {
       poseM('lowerarm_' + side, -(0.12 + Math.max(0, -a) * 0.3) * k, 0, 0);
     }
   }
-  // Ein Bein im Gangzyklus p (p = π/2: Bein ganz vorn, Ferse setzt auf; p = −π/2: ganz hinten, Zehen lösen sich)
+  // Ein Bein im Gangzyklus p (p = π/2: Bein ganz vorn, Ferse setzt auf; p = −π/2: ganz hinten, Zehen lösen sich).
+  // Die Ruhestellung steht leicht gespreizt: Oberschenkel nach innen drehen (Füße unter die Hüfte), beim Gehen
+  // noch etwas mehr (Füße fast auf einer Linie); der Fuß dreht zurück, damit die Sohle flach bleibt.
   function leg(side, p, k) {
+    const add = (LEG_IN + LEG_IN_WALK * k) * (side === 'l' ? LEG_SIGN : -LEG_SIGN);
     const sp = Math.sin(p);
     const hip = -sp * 0.42 * k;                                         // Oberschenkel vor/zurück
     const cs = Math.max(0, Math.cos(p + 0.15));
     const knee = (0.06 + 0.75 * cs * cs) * k;                           // Knie beugt nur nach hinten
     // Fuß: in der Standphase flach auf dem Boden, beim Aufsetzen Spitze hoch, beim Abdrücken Spitze runter
     const foot = -Math.max(0, -Math.cos(p)) * (hip + knee);
-    poseM('thigh_' + side, hip, 0, 0);
+    poseM('thigh_' + side, hip, 0, add);
     poseM('calf_' + side, knee, 0, 0);
-    poseM('foot_' + side, foot, 0, 0);
+    poseM('foot_' + side, foot, 0, -add);
   }
 
   // In der Ego-Sicht nicht zeichnen (aber Schatten werfen): nur Farbe/Tiefe abschalten.
