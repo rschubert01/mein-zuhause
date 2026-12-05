@@ -155,7 +155,7 @@ export class MultiplayerUI {
     this.net.join(this.code, { id: this.profile.id, name, outfit: this.outfit });
     clearTimeout(this.joinTimer);
     this.joinTimer = setTimeout(() => {
-      if (!this.ready) this.status('Noch keine Antwort. Ist das Spiel bei der Gastgeberin offen und die Einladung gestartet? Ich versuche es weiter …', true);
+      if (!this.ready && !$('join-status').classList.contains('bad')) this.status('Noch keine Antwort. Ist das Spiel bei der Gastgeberin offen und die Einladung gestartet? Ich versuche es weiter …', true);
     }, 25000);
   }
 
