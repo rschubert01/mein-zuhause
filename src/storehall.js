@@ -19,7 +19,7 @@ export { colorize, canvasTex, wrapText, rng, sizeOfModel, isPlanty };
 const V3 = THREE.Vector3;
 const SLAB_Y = 4.6;      // Unterkante der Zwischendecke (wie SLAB in store.js)
 
-// Grundriss (Weltkoordinaten), passend zu store.js / storefacade.js
+// Grundriss (z-Werte für eine Vorderwand bei z = 45; buildHall verschiebt sie zur echten Lage), passend zu store.js
 export const EG = {
   MA0: 55.0, MA1: 58.0,                        // Hauptgang (z)
   ENTRY: [136.6, 148.4],                       // Eingangsbereich (x), vorn bis zum Hauptgang
@@ -41,6 +41,9 @@ const bySub = (a, b) => a.sub.localeCompare(b.sub) || a.name.localeCompare(b.nam
 export function buildHall(ctx) {
   const { group, pick, colliders, register, queue, brand, S, T0, L } = ctx;
   const X0 = S.x0 + T0, X1 = S.x1 - T0, Z0 = S.z0 + T0, Z1 = S.z1 - T0;
+  // z-Werte des Grundrisses an die Lage des Hauses anpassen
+  const DZ = S.z0 - 45;
+  const E = { ...EG, MA0: EG.MA0 + DZ, MA1: EG.MA1 + DZ, FRONT: EG.FRONT.map((v) => v + DZ), BACK: EG.BACK.map((r) => r.map((v) => v + DZ)) };
   // Sichtweite je Abteilung: kleine Ware früher ausblenden als große (Bilder, Teppiche)
   const farOf = (z) => ({ bilder: 30, teppich: 30 }[z] ?? 20);
   const kit = createKit({ group, pick, colliders, register, queue, brand, base: 0, ceil: SLAB_Y, seed: 11, farOf });
@@ -55,13 +58,13 @@ export function buildHall(ctx) {
   {
     const mat = new THREE.MeshStandardMaterial({ color: 0xe9e2d6, roughness: 0.55 });
     const x0 = X0 + 0.6, x1 = ST_X0(L) - 0.3;
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, EG.MA1 - EG.MA0), mat);
-    strip.rotation.x = -Math.PI / 2; strip.position.set((x0 + x1) / 2, 0.053, (EG.MA0 + EG.MA1) / 2); strip.receiveShadow = true;
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, E.MA1 - E.MA0), mat);
+    strip.rotation.x = -Math.PI / 2; strip.position.set((x0 + x1) / 2, 0.053, (E.MA0 + E.MA1) / 2); strip.receiveShadow = true;
     group.add(strip);
-    for (const z of [EG.MA0, EG.MA1]) vbox(x0, 0.05, z - 0.04, x1, 0.056, z + 0.04, brand);
+    for (const z of [E.MA0, E.MA1]) vbox(x0, 0.05, z - 0.04, x1, 0.056, z + 0.04, brand);
     // Weg vom Eingang zum Hauptgang
-    const ent = new THREE.Mesh(new THREE.PlaneGeometry(3.2, EG.MA0 - Z0 - 0.3), mat);
-    ent.rotation.x = -Math.PI / 2; ent.position.set(142.5, 0.053, (Z0 + 0.3 + EG.MA0) / 2); ent.receiveShadow = true;
+    const ent = new THREE.Mesh(new THREE.PlaneGeometry(3.2, E.MA0 - Z0 - 0.3), mat);
+    ent.rotation.x = -Math.PI / 2; ent.position.set(142.5, 0.053, (Z0 + 0.3 + E.MA0) / 2); ent.receiveShadow = true;
     group.add(ent);
   }
   function ST_X0(l) { return l.stair.x0; }
@@ -94,7 +97,7 @@ export function buildHall(ctx) {
   const order = (lanes) => [...lanes].sort((a, b) => Math.abs(a.y - 1.0) - Math.abs(b.y - 1.0));
   // Seitengangschild am Hauptgang
   const signs = [];
-  const aisleSign = (i, front, title, sub) => signs.push({ x: aisleX(i), z: front ? EG.MA0 - 0.25 : EG.MA1 + 0.25, title, sub });
+  const aisleSign = (i, front, title, sub) => signs.push({ x: aisleX(i), z: front ? E.MA0 - 0.25 : E.MA1 + 0.25, title, sub });
   // Standort-Text
   const detailOf = (aisleName) => (ln, u) => `${aisleName}, ${ln.y > 1.3 ? 'oben' : ln.y < 0.5 ? 'unten' : 'auf Augenhöhe'}`;
   // Bodenplattform (Podest) für größere Bodenstücke vor einem Gondelkopf
@@ -105,7 +108,7 @@ export function buildHall(ctx) {
 
   // ================================================================ vorn links: Textilien, Pflanzen & Körbe
   {
-    const [za, zb] = EG.FRONT;
+    const [za, zb] = E.FRONT;
     const floorTex = floorDeco.filter((p) => p.cat === 'Textilien');
     const floorOther = floorDeco.filter((p) => p.cat !== 'Textilien');
     const smallFloor = [...floorTex, ...floorOther, ...floorPlants].filter((p) => sizeOfModel(p).h < 1.0);
@@ -141,7 +144,7 @@ export function buildHall(ctx) {
       rest = kit.floorRow(new Run(new V3(g.x0 - 0.15, 0, za - 1.0), new V3(g.x1 + 0.15, 0, za - 1.0), new V3(0, 0, -1), { y: 0.14 }), rest, { zone: 'textil', place: placeOf(rest[0] || {}), detail: () => 'vorn am Gondelkopf', copies: 1, gap: 0.08, maxD: 0.9 });
     }
     // was auf keinem Podest Platz hat (sehr große Pflanzen): vorn am Hauptgang neben dem Eingangsbereich
-    if (rest.length) rest = kit.floorRow(new Run(new V3(EG.ENTRY[0] + 0.2, 0, EG.MA0 - 0.1), new V3(141.0, 0, EG.MA0 - 0.1), new V3(0, 0, -1)), rest, { zone: 'textil', place: 'Pflanzen & Körbe · am Hauptgang', detail: () => 'vorn am Hauptgang, links vom Eingang', copies: 1, gap: 0.15, maxD: 1.6 });
+    if (rest.length) rest = kit.floorRow(new Run(new V3(EG.ENTRY[0] + 0.2, 0, E.MA0 - 0.1), new V3(141.0, 0, E.MA0 - 0.1), new V3(0, 0, -1)), rest, { zone: 'textil', place: 'Pflanzen & Körbe · am Hauptgang', detail: () => 'vorn am Hauptgang, links vom Eingang', copies: 1, gap: 0.15, maxD: 1.6 });
     stats.textilMissing = rest.length;
     // Hängepflanzen über dem Gang
     hangPlants.forEach((p, i) => {
@@ -161,7 +164,7 @@ export function buildHall(ctx) {
 
   // ================================================================ vorn rechts: Leuchten
   {
-    const [za, zb] = EG.FRONT;
+    const [za, zb] = E.FRONT;
     const ks = [8, 9];
     const lanes = [];
     for (const k of ks) { const g = gondola(k, za, zb, { back: BACKS.licht, levels: [0.12, 0.62, 1.12, 1.62], height: 1.66, topLane: true, wood: 0xcaa77a }); lanes.push(...order(g.west), ...order(g.east)); }
@@ -227,7 +230,7 @@ export function buildHall(ctx) {
     for (const gr of GROUPS) PRODUCTS.filter((p) => (p.kind === 'floor' || p.kind === 'wall') && !used.has(p) && gr.f(p)).sort((a, b) => a.sub.localeCompare(b.sub)).forEach((p) => { used.add(p); surf.push({ p, group: gr.title }); });
     // Seiten (Strecke an der Vorderkante, n zum Gang): linke Außenwand, dann Gondeln 0–2 (beide Seiten), je zwei Abschnitte
     const faces = [];
-    const segs = EG.BACK;
+    const segs = E.BACK;
     for (const [za, zb] of segs) faces.push({ run: new Run(new V3(X0 + FD, 0, zb - 0.1), new V3(X0 + FD, 0, za + 0.1), new V3(1, 0, 0)), aisle: 0, wall: true });
     for (const k of [0, 1, 2]) for (const side of [-1, 1]) for (const [za, zb] of segs) {
       const g = gx(k), fx = g.c + side * (EG.GD / 2);
@@ -266,11 +269,11 @@ export function buildHall(ctx) {
       for (const k of [0, 1, 2]) collide(gx(k).x0, gx(k).x1, za, zb, GH + 0.1);
     }
     // Ware
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new V3(1, 1, 1);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), ONE = new V3(1, 1, 1);
     for (const col of packed.cols) {
       const { p, face, cw, u } = col, run = face.run, c = kit.cellsOf(p), ry = run.ry;
       const F = (lx, y, lz, rx = 0, ryl = 0, rz = 0) => {
-        Q.setFromEuler(E.set(rx, ryl, rz)).premultiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ry));
+        Q.setFromEuler(EU.set(rx, ryl, rz)).premultiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ry));
         return M.clone().compose(run.at(u + lx, y, lz), Q, ONE);
       };
       // Musterflächen / Farbkarten / Bodenmuster an der Rückwand
@@ -346,7 +349,7 @@ export function buildHall(ctx) {
   // ================================================================ hinten Mitte: Deko & Kleinkram (Gondeln 3–5 + Wandregal an der Rückwand)
   {
     const lanes = [];
-    const segs = EG.BACK;
+    const segs = E.BACK;
     const aisleOfLane = [];
     // nur so viele Gondel-Abschnitte wie die Ware füllt (Rest: Aktionstische) – vorn am Hauptgang zuerst
     const LV = [0.12, 0.55, 0.95, 1.35, 1.75];
@@ -387,7 +390,7 @@ export function buildHall(ctx) {
     const normal = rugs.filter((p) => !BIG(p)).sort((a, b) => a.name.localeCompare(b.name)), big = rugs.filter(BIG);
     const RPITCH = 0.34, TILT = 0.62, BAR = 2.55, PX = 0.95, metal = 0x3b3f44, BRASS = 0xb8913f;
     const rails = [];
-    for (const k of [6, 7]) for (const [za, zb] of EG.BACK) rails.push({ x: gx(k).c, za: za + 0.3, zb: zb - 0.3, k });
+    for (const k of [6, 7]) for (const [za, zb] of E.BACK) rails.push({ x: gx(k).c, za: za + 0.3, zb: zb - 0.3, k });
     const per = Math.max(1, Math.floor((rails[0].zb - rails[0].za - 0.6) / RPITCH));
     const queueRugs = [...normal];
     rails.forEach((rl, r) => {
@@ -425,7 +428,7 @@ export function buildHall(ctx) {
     big.push(...queueRugs);          // was nicht an die Ständer passt, liegt bei den großen
     // Große Teppiche: aufrecht stehende Rollen am Hauptgang (vor den Teppich-Gängen) + aufgeschlagener Stapel an der Rückwand
     const rugMatOf = (o) => { let best = null, area = -1; o.traverse((m) => { if (m.isMesh && m.material?.map) { const bb = new THREE.Box3().setFromObject(m), s = bb.getSize(new V3()); if (s.x * s.z > area) { area = s.x * s.z; best = m.material; } } }); return best; };
-    const binX0 = gx(6).x0 - 0.2, binX1 = gx(7).x1 + 0.2, binZ0 = EG.MA1 + 0.15, binZ1 = EG.BACK[0][0] - 0.05;
+    const binX0 = gx(6).x0 - 0.2, binX1 = gx(7).x1 + 0.2, binZ0 = E.MA1 + 0.15, binZ1 = E.BACK[0][0] - 0.05;
     const allBig = [...big];
     const rollPos = [];
     const RR = 0.16;
@@ -450,13 +453,13 @@ export function buildHall(ctx) {
       kit.show(p, v, roll, { zone: 'teppich', pickable: true });
       if (reg) {
         kit.tag(p, x, 0.3, binZ0 - 0.003, Math.PI, 0, 0.5);
-        kit.where(p, v, new V3(x, 0, EG.MA0 + 1.2), new V3(x, 1.0, (binZ0 + binZ1) / 2), 'Teppiche · große Teppiche', 'als Rolle am Hauptgang');
+        kit.where(p, v, new V3(x, 0, E.MA0 + 1.2), new V3(x, 1.0, (binZ0 + binZ1) / 2), 'Teppiche · große Teppiche', 'als Rolle am Hauptgang');
       }
     });
     stats.rugs = rugs.length; stats.bigRugs = allBig.length;
     // aufgeschlagener Stapel (alle großen flach übereinander) im hinteren Quergang
     if (allBig.length) {
-      const sx0 = gx(6).x0 - 0.4, sx1 = gx(7).x1 + 0.4, sz0 = EG.BACK[1][1] + 0.3, sz1 = Z1 - 0.15;
+      const sx0 = gx(6).x0 - 0.4, sx1 = gx(7).x1 + 0.4, sz0 = E.BACK[1][1] + 0.3, sz1 = Z1 - 0.15;
       const cxp = (sx0 + sx1) / 2, czp = (sz0 + sz1) / 2;
       vbox(sx0, 0, sz0, sx1, 0.12, sz1, WOOD_D);
       collide(sx0, sx1, sz0, sz1, 0.3);
@@ -478,7 +481,7 @@ export function buildHall(ctx) {
   {
     const GT = 0.18, GWH = 3.75;
     const runs = [], mirrorRuns = [];
-    for (const k of [8, 9, 10]) for (const [si, [za, zb]] of EG.BACK.entries()) {
+    for (const k of [8, 9, 10]) for (const [si, [za, zb]] of E.BACK.entries()) {
       const c = gx(k).c;
       vbox(c - GT / 2, 0, za, c + GT / 2, GWH, zb, BACKS.bilder);
       vbox(c - GT / 2 - 0.03, 0, za, c + GT / 2 + 0.03, 0.12, zb, CREAM);
@@ -589,7 +592,7 @@ export function buildHall(ctx) {
     const rose = (p) => p.variants.some((v) => /rot|rosa|rose|pink|koralle|kirsch|beere|himbeer|bordeaux/i.test(v.id + ' ' + v.name));
     const pool = [...textiles, ...deko].filter(rose).slice(0, 24);
     for (const [cx, side] of [[EG.ENTRY[0] + 1.6, -1], [EG.ENTRY[1] - 1.6, 1]]) {
-      const tz0 = 50.2, tz1 = 53.8, TW = 1.3;
+      const tz0 = 50.2 + DZ, tz1 = 53.8 + DZ, TW = 1.3;
       vbox(cx - TW / 2, 0.74, tz0, cx + TW / 2, 0.78, tz1, WOOD_L);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) vbox(cx + sx * (TW / 2 - 0.08) - 0.03, 0, (sz < 0 ? tz0 + 0.1 : tz1 - 0.1) - 0.03, cx + sx * (TW / 2 - 0.08) + 0.03, 0.74, (sz < 0 ? tz0 + 0.1 : tz1 - 0.1) + 0.03, WOOD_D);
       vbox(cx - 0.25, 1.15, tz0 + 0.3, cx + 0.25, 1.18, tz1 - 0.3, WOOD_L);
@@ -616,13 +619,13 @@ export function buildHall(ctx) {
         }
       }
     }
-    kit.redSign(142.5, 3.4, 52.0, 0, 'Neu: Rot & Rosa', 'Kissen · Decken · Deko', 3.0);
+    kit.redSign(142.5, 3.4, 52.0 + DZ, 0, 'Neu: Rot & Rosa', 'Kissen · Decken · Deko', 3.0);
   }
 
   // ---------------------------------------------------------------- rote Schilder über den Seitengängen
   for (const s of signs) kit.redSign(s.x, 3.25, s.z, 0, s.title, s.sub, 2.0);
   // Deko-Grün an Ecken
-  for (const [x, z, k] of [[EG.ENTRY[0] + 0.5, EG.MA0 - 0.6, 1.3], [EG.ENTRY[1] - 0.5, EG.MA0 - 0.6, 1.3], [X0 + 0.6, EG.MA0 - 0.6, 1.1], [EG.STAIRPLAZA - 0.4, EG.FRONT[0] - 0.4, 1.2]]) kit.plant(x, z, k);
+  for (const [x, z, k] of [[EG.ENTRY[0] + 0.5, E.MA0 - 0.6, 1.3], [EG.ENTRY[1] - 0.5, E.MA0 - 0.6, 1.3], [X0 + 0.6, E.MA0 - 0.6, 1.1], [EG.STAIRPLAZA - 0.4, E.FRONT[0] - 0.4, 1.2]]) kit.plant(x, z, k);
 
   const ks = kit.finalize();
   Object.assign(stats, { shown: ks.shown, regs: ks.regs, missing: ks.missing, bakedDraws: ks.bakedDraws, zones: ks.zones });

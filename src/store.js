@@ -10,11 +10,12 @@ import { buildHall, colorize, canvasTex, wrapText } from './storehall.js';
 import { planks } from './patterns.js';
 import { buildFacade } from './storefacade.js';
 
-export const STORE = { x0: 120, x1: 165, z0: 45, z1: 77, h: 9 };
+// Lage: Fassade direkt an der Hauptstraße (hinter Gehweg und Pflasterstreifen), Parkplätze seitlich und dahinter
+export const STORE = { x0: 120, x1: 165, z0: 27, z1: 59, h: 9 };
 // Zwei Geschosse: Erdgeschoss (Regale) bis zur Zwischendecke, Obergeschoss = Möbel & Wohnwelten
 export const SLAB = 4.6, UP = 4.9, OG_H = 3.35;      // OG_H: Raumhöhe oben (abgehängte Decke)
 // Treppe (läuft nach +z, mit Podest in der Mitte)
-const STAIR = { x0: STORE.x1 - 3.8, x1: STORE.x1 - 0.6, z0: 53.0, steps: 26, run: 0.3, landing: 1.5 };
+const STAIR = { x0: STORE.x1 - 3.8, x1: STORE.x1 - 0.6, z0: STORE.z0 + 8.0, steps: 26, run: 0.3, landing: 1.5 };
 STAIR.rise = (UP - 0.05) / STAIR.steps;
 STAIR.z1 = STAIR.z0 + STAIR.steps * STAIR.run + STAIR.landing;      // Ende = Obergeschoss
 const BRAND = '#c8352a';
@@ -60,14 +61,29 @@ export function buildStore(ctx) {
   // ------------------------------------------------------------ Gebäude: Klinkerfassade mit Giebel, Sprossenfenstern, Markisen (storefacade.js)
   const T0 = 0.3;
   const facade = buildFacade({ scene, box, colliders, S, T0, brand: BRAND, inner, glassInside: glass });
-  // Parkplatz
-  box(98, 0, 25, 187, 0.02, 44.8, M.asphalt, { collide: false, cast: false });
-  const lineParts = [];
-  for (const [xa, xb] of [[100, 133], [152, 185]]) for (const [za, zb] of [[26, 31], [38.5, 43.5]]) {
-    for (let x = xa; x <= xb + 0.01; x += 2.75) lineParts.push(new THREE.BoxGeometry(0.12, 0.01, zb - za).translate(x, 0.025, (za + zb) / 2));
+  // Parkplätze: links und rechts neben dem Haus (Einfahrt von der Hauptstraße) und dahinter
+  const LOTS = [[98, 25.2, S.x0 - 1.5, S.z1 + 1.5], [S.x1 + 1.5, 25.2, 190, S.z1 + 1.5], [98, S.z1 + 1.5, 190, S.z1 + 24]];
+  const lineParts = [], hedge = [];
+  for (const [x0, z0, x1, z1] of LOTS) {
+    box(x0, 0, z0, x1, 0.02, z1, M.asphalt, { collide: false, cast: false });
+    markBuilt(x0, z0, x1, z1);
+    const wide = x1 - x0 > z1 - z0;
+    if (wide) {   // Reihen entlang x (hinterer Parkplatz), Stellplätze 2,75 m
+      for (const [za, zb] of [[z0 + 1, z0 + 6], [z1 - 6, z1 - 1]]) for (let x = x0 + 2; x <= x1 - 2; x += 2.75) lineParts.push(new THREE.BoxGeometry(0.12, 0.01, zb - za).translate(x, 0.025, (za + zb) / 2));
+    } else {      // seitliche Parkplätze: Reihen entlang z, Fahrgasse in der Mitte
+      for (const [xa, xb] of [[x0 + 1, x0 + 6], [x1 - 6, x1 - 1]]) for (let z = z0 + 4; z <= z1 - 1; z += 2.75) lineParts.push(new THREE.BoxGeometry(xb - xa, 0.01, 0.12).translate((xa + xb) / 2, 0.025, z));
+    }
   }
+  // niedrige Hecke zwischen Gehweg und seitlichen Parkplätzen (mit Einfahrt in der Mitte)
+  for (const [x0, , x1] of LOTS.slice(0, 2)) {
+    const cx = (x0 + x1) / 2;
+    for (const [a, b] of [[x0, cx - 3.5], [cx + 3.5, x1]]) { hedge.push(colorize(new THREE.BoxGeometry(b - a, 0.9, 0.7).translate((a + b) / 2, 0.45, 25.6), 0x3f6b35)); colliders.push({ minX: a, maxX: b, minY: 0, maxY: 0.9, minZ: 25.25, maxZ: 25.95 }); }
+  }
+  scene.add(new THREE.Mesh(mergeGeometries(hedge), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
   const pl = new THREE.Mesh(mergeGeometries(lineParts.map((g) => colorize(g, 0xf2f2f2))), vcol); pl.receiveShadow = true; scene.add(pl);
-  markBuilt(98, 25, 187, S.z0); markBuilt(S.x0 - 0.5, S.z0, S.x1 + 0.5, S.z1 + 1);
+  // Vorplatz zwischen Gehweg und Fassade
+  box(S.x0 - 1.5, 0, 25.0, S.x1 + 1.5, 0.12, S.z0, M.paving, { cast: false });
+  markBuilt(S.x0 - 1.5, 25.0, S.x1 + 1.5, S.z0); markBuilt(S.x0 - 0.5, S.z0, S.x1 + 0.5, S.z1 + 1);
 
   // ------------------------------------------------------------ Innenraum: Boden, Decke, Licht
   box(S.x0 + T0, 0, S.z0 + T0, S.x1 - T0, 0.05, S.z1 - T0, concrete, { cast: false });

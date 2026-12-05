@@ -36,11 +36,13 @@ export function buildUpstairs(ctx) {
   const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = area;
   const PART = 0xe9e2d6, PART_D = 0xcfc4b3, CREAM = 0xefe6d6;
   // Grundriss
-  const KZ = [Z0 + 0.3, 50.6];                  // Kojen (vorn)
-  const CROSS = [50.6, 52.8];                   // Quergang vor den Kojen
-  const MID = [53.0, 62.4];                     // Schauwände vor dem Hauptgang
-  const MA = [62.6, 66.0];                      // Hauptgang
-  const BACK = [66.4, 73.2];                    // Schauwände hinter dem Hauptgang
+  // Grundriss (z-Werte für eine Vorderwand bei z = 45, auf die echte Lage verschoben)
+  const DZ = Z0 - 45.3;
+  const KZ = [Z0 + 0.3, 50.6 + DZ];             // Kojen (vorn)
+  const CROSS = [50.6 + DZ, 52.8 + DZ];         // Quergang vor den Kojen
+  const MID = [53.0 + DZ, 62.4 + DZ];           // Schauwände vor dem Hauptgang
+  const MA = [62.6 + DZ, 66.0 + DZ];            // Hauptgang
+  const BACK = [66.4 + DZ, 73.2 + DZ];          // Schauwände hinter dem Hauptgang
   const GAL = Z1 - 1.25;                        // Sofa-Galerie an der Rückwand (Vorderkante der Stellfläche)
   const ZD = 1.25, AIS = 2.2, WT = 0.12;        // Stelltiefe, Gangbreite, Wanddicke
   const wallX = (k) => X0 + ZD + AIS + ZD + WT / 2 + k * (2 * ZD + WT + AIS);
