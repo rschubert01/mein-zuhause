@@ -18,7 +18,7 @@ function smoothstep(a, b, x) {
 // Geländehöhe: flach rund ums Grundstück und entlang der Straße, sonst sanfte Hügel.
 export function heightAt(x, z) {
   const dHouse = Math.hypot(x, z + 3) - 32;
-  const dRoad = Math.abs(z - 19.5) - 9;
+  const dRoad = Math.max(Math.abs(z - 19.5) - 9, -70 - x);   // Gasse „Am Stadtpark“ (endet westlich im Grünen)
   const dCity = Math.max(CITY.x0 - x, x - CITY.x1, CITY.z0 - z, z - CITY.z1);   // Stadtgebiet bleibt flach
   const f = smoothstep(0, 45, Math.min(dHouse, dRoad, dCity));
   if (f <= 0) return 0;
@@ -329,7 +329,7 @@ export function buildWorld(scene) {
   }
 
   const inPlot = (x, z, m = 0) => x > -PX - m && x < PX + m && z > PZ0 - m && z < PZ1 + m;
-  const onRoad = (x, z, m = 0) => (z > 14 - m && z < 25 + m) || city.inCity(x, z, m);
+  const onRoad = (x, z, m = 0) => (z > 14 - m && z < 25 + m && x > -62) || city.inCity(x, z, m);
   const freeSpot = (m) => {
     for (;;) {
       const a = r() * Math.PI * 2, d = 25 + Math.pow(r(), 0.8) * 260;
@@ -383,13 +383,13 @@ export function buildWorld(scene) {
   {
     const street = T.sign([
       { text: 'Möbelhaus Heimelig  →' },
-      { text: 'Hauptstraße · ca. 130 m', small: true },
-      { text: 'Pflanzen „Blattwerk“: gegenüber', small: true },
+      { text: 'Lindenallee · Hauptstraße · ca. 130 m', small: true },
+      { text: 'Pflanzen „Blattwerk“: am Park  →', small: true },
     ], { w: 768 });
     const home = T.sign([
       { text: '←  Möbelhaus Heimelig' },
-      { text: 'Hauptstraße · ca. 130 m', small: true },
-      { text: '↑ Pflanzen „Blattwerk“ gegenüber', small: true },
+      { text: 'Lindenallee · Hauptstraße · ca. 130 m', small: true },
+      { text: '←  Pflanzen „Blattwerk“ am Park', small: true },
     ], { w: 768 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.05),
       [M.frame, M.frame, M.frame, M.frame, new THREE.MeshStandardMaterial({ map: street }), new THREE.MeshStandardMaterial({ map: home })]);

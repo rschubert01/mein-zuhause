@@ -1,6 +1,8 @@
-// Stadt: Straßennetz mit Gehwegen, Innenstadt mit Ladenzeilen (nicht begehbar: Schaufenster, Markisen, Schilder),
-// Kopfsteinpflaster, nostalgische Laternen, Litfaßsäulen, Bänke, Straßenbäume, Baumarkt-Gebäude,
-// Pflanzenladen „Blattwerk“ (begehbar, plantshop.js) gegenüber von Haus Nr. 24.
+// Stadt: Gassen mit Kopfsteinpflaster und Gehwegen, Innenstadt mit Ladenzeilen (nicht begehbar: Schaufenster,
+// Markisen, Schilder), nostalgische Laternen, Litfaßsäulen, Bänke, Straßenbäume.
+//   Haus Nr. 24 liegt ruhig an der Gasse „Am Stadtpark“: gegenüber der Park (Wege, Teich, Bänke), daneben Wohnhäuser.
+//   Die Lindenallee hat am Park nur auf einer Seite Läden; an der Parkecke steht der Pflanzenladen „Blattwerk“.
+//   Das Möbelhaus steht an der Hauptstraße (östlich der Lindenallee), Parkplätze seitlich und dahinter.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
@@ -14,12 +16,18 @@ const RW = 3.5, SW = 2.0;        // halbe Fahrbahnbreite, Gehwegbreite
 
 // Straßen: Achse, Mittellinie, von, bis, Name
 const ROADS = [
-  { axis: 'x', c: 19.5, from: -690, to: 690, name: 'Hauptstraße' },
+  { axis: 'x', c: 19.5, from: -48, to: 60, name: 'Am Stadtpark', lane: true },
+  { axis: 'x', c: 19.5, from: 60, to: 690, name: 'Hauptstraße' },
   { axis: 'x', c: -55, from: 56.5, to: 240, name: 'Rosenweg' },
   { axis: 'x', c: 112, from: 56.5, to: 240, name: 'Gartenstraße' },
   { axis: 'z', c: 60, from: -58.5, to: 115.5, name: 'Lindenallee' },
   { axis: 'z', c: 236.5, from: -58.5, to: 115.5, name: 'Marktstraße' },
 ];
+
+// Stadtpark nördlich der Gasse „Am Stadtpark“, westlich der Lindenallee
+export const PARK = { x0: -46, x1: 54.2, z0: 25.2, z1: 98, pond: { x: -6, z: 60, rx: 13, rz: 8.5 } };
+// Pflanzenladen: an der Parkecke (Ladenbau in plantshop.js steht bei x −7.5…7.5, wird hierher verschoben)
+const PLANT_DX = 45.5;
 
 function colorize(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -167,14 +175,15 @@ function paintDisplay(g, x, y, w, h, kind, r) {
 }
 
 // Kopfsteinpflaster (512 px = 2 m, nahtlos)
-function cobbleMaterial() {
+// Kopfsteinpflaster: hell (Pflasterstreifen) oder dunkel/kleiner (Fahrbahn der Gassen)
+function cobbleMaterial({ seed = 91, base = '#5f5a53', rows = 16, n = 12, light = 128, repeat = 0.5 } = {}) {
   const S = 512, c = document.createElement('canvas');
   c.width = c.height = S;
-  const g = c.getContext('2d'), r = T.rng(91);
-  g.fillStyle = '#5f5a53'; g.fillRect(0, 0, S, S);
-  const rows = 16, n = 12, h = S / rows, w = S / n;
+  const g = c.getContext('2d'), r = T.rng(seed);
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  const h = S / rows, w = S / n;
   for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
-    const x = i * w + (j % 2) * w / 2, y = j * h, t = 128 + r() * 46, warm = r() * 10;
+    const x = i * w + (j % 2) * w / 2, y = j * h, t = light + r() * 46, warm = r() * 10;
     for (const dx of [0, -S]) {
       const cx = x + dx + w / 2, cy = y + h / 2;
       const grd = g.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, w * 0.6);
@@ -185,7 +194,7 @@ function cobbleMaterial() {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  t.repeat.set(0.5, 0.5);
+  t.repeat.set(repeat, repeat);
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
 }
 
@@ -234,34 +243,24 @@ export function buildCity(ctx) {
     }
     if (rd.axis === 'x') markBuilt(rd.from, rd.c - RW - SW, rd.to, rd.c + RW + SW);
     else markBuilt(rd.c - RW - SW, rd.from, rd.c + RW + SW, rd.to);
-    // Markierungen
-    const lineCuts = crossing.map((o) => [o.c - RW - SW - 1, o.c + RW + SW + 1]);
-    for (const [a, b] of subtract(rd.from, rd.to, lineCuts)) {
-      for (let p = a + 1; p < b - 3; p += 6) {
-        const g = rd.axis === 'x' ? new THREE.BoxGeometry(3, 0.01, 0.15) : new THREE.BoxGeometry(0.15, 0.01, 3);
-        lineParts.push(g.translate(rd.axis === 'x' ? p + 1.5 : rd.c, 0.025, rd.axis === 'x' ? rd.c : p + 1.5));
-      }
-      for (const s of [-1, 1]) {
-        const off = rd.c + s * (RW - 0.35);
+    // keine Fahrbahnmarkierungen: nur ein Rinnstein aus hellem Granit an beiden Bordsteinen
+    const gutterCuts = crossing.map((o) => [o.c - RW - SW, o.c + RW + SW]);
+    for (const [a, b] of subtract(rd.from, rd.to, gutterCuts)) {
+      for (const sd of [-1, 1]) {
+        const off = rd.c + sd * (RW - 0.2);
         for (let p = a; p < b - 0.01; p += seg) {
           const len = Math.min(seg, b - p);
-          const g = rd.axis === 'x' ? new THREE.BoxGeometry(len, 0.01, 0.12) : new THREE.BoxGeometry(0.12, 0.01, len);
+          const g = rd.axis === 'x' ? new THREE.BoxGeometry(len, 0.01, 0.4) : new THREE.BoxGeometry(0.4, 0.01, len);
           lineParts.push(g.translate(rd.axis === 'x' ? p + len / 2 : off, 0.025, rd.axis === 'x' ? off : p + len / 2));
         }
       }
     }
-    // Zebrastreifen auf den z-Straßen direkt neben jeder Kreuzung
-    if (rd.axis === 'z') {
-      for (const o of crossing) for (const s of [-1, 1]) {
-        const zc = o.c + s * (RW + SW + 1.6);
-        if (zc < rd.from || zc > rd.to) continue;
-        for (let x = rd.c - RW + 0.5; x < rd.c + RW - 0.3; x += 0.9) lineParts.push(new THREE.BoxGeometry(0.5, 0.01, 2.6).translate(x + 0.25, 0.026, zc));
-      }
-    }
   }
-  const roads = new THREE.Mesh(mergeGeometries(roadParts), M.asphalt);
+  // Fahrbahn: dunkles, kleines Kopfsteinpflaster statt Asphalt (Altstadtgassen)
+  const roadCobble = cobbleMaterial({ seed: 57, base: '#4a4744', rows: 24, n: 18, light: 104, repeat: 0.4 });
+  const roads = new THREE.Mesh(mergeGeometries(roadParts), roadCobble);
   const paves = new THREE.Mesh(mergeGeometries(paveParts), M.paving);
-  const lines = new THREE.Mesh(mergeGeometries(lineParts.map((g) => colorize(g, 0xf2f2f2))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+  const lines = new THREE.Mesh(mergeGeometries(lineParts.map((g) => colorize(g, 0xa29d94))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
   roads.receiveShadow = paves.receiveShadow = lines.receiveShadow = true;
   scene.add(roads, paves, lines);
 
@@ -298,7 +297,7 @@ export function buildCity(ctx) {
         const w = rd.c + s * (RW + 0.6);
         const [x, z] = rd.axis === 'x' ? [p, w] : [w, p];
         if ((k + (s > 0 ? 0 : 1)) % 2 === 0) lamp(x, z);
-        else if (rd.name === 'Lindenallee' || rd.name === 'Gartenstraße') streetTree(rd.axis === 'x' ? x : rd.c + s * (RW + SW - 0.7), rd.axis === 'x' ? rd.c + s * (RW + SW - 0.7) : z, 0.9 + r() * 0.2);
+        else if (rd.name === 'Lindenallee' || rd.name === 'Gartenstraße' || rd.lane) streetTree(rd.axis === 'x' ? x : rd.c + s * (RW + SW - 0.7), rd.axis === 'x' ? rd.c + s * (RW + SW - 0.7) : z, 0.9 + r() * 0.2);
       }
     }
   }
@@ -310,7 +309,7 @@ export function buildCity(ctx) {
   };
   for (const a of ROADS.filter((x) => x.axis === 'x')) for (const b of ROADS.filter((x) => x.axis === 'z')) {
     if (b.c < a.from || b.c > a.to || a.c < b.from || a.c > b.to) continue;
-    const x = b.c + RW + 1.2, z = a.c - RW - 1.2;
+    const x = a.lane ? b.c - RW - 1.2 : b.c + RW + 1.2, z = a.c - RW - 1.2;
     smoothParts.push(part(new THREE.CylinderGeometry(0.04, 0.04, 2.8, 8), 0x8a8f94, new V3(x, 1.4, z)));
     colliders.push({ minX: x - 0.08, maxX: x + 0.08, minY: 0, maxY: 2.8, minZ: z - 0.08, maxZ: z + 0.08 });
     const s1 = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), nameSign(a.name)); s1.position.set(x, 2.65, z); s1.material.side = THREE.DoubleSide;
@@ -362,9 +361,11 @@ export function buildCity(ctx) {
   // Straßenseiten mit Ausschlüssen (unser Grundstück, Baumarkt) und Bereich der Innenstadt;
   // gap: Lücke nur in der Häuserzeile (Pflaster läuft durch) – dort steht der Pflanzenladen
   const SIDES = [
-    { road: 'Hauptstraße', s: -1, lim: [-52, 250], skip: [[-16, 16]] },
-    { road: 'Hauptstraße', s: 1, lim: [-52, 250], skip: [[94, 191]], gap: [[PLANTSHOP.x0, PLANTSHOP.x1]] },
-    { road: 'Lindenallee', s: -1, skip: [] }, { road: 'Lindenallee', s: 1, skip: [] },
+    { road: 'Am Stadtpark', s: -1, skip: [[-16, 16]], res: true },        // Wohnhäuser neben unserem Haus (gegenüber: Park)
+    { road: 'Hauptstraße', s: -1, lim: [60, 250], skip: [] },
+    { road: 'Hauptstraße', s: 1, lim: [60, 250], skip: [[94, 191]] },    // Möbelhaus mit Parkplätzen
+    { road: 'Lindenallee', s: -1, skip: [[PARK.z0 - 2, PARK.z1 + 1]] },    // am Park nur eine Seite mit Läden
+    { road: 'Lindenallee', s: 1, skip: [] },
     { road: 'Rosenweg', s: -1, skip: [] }, { road: 'Rosenweg', s: 1, skip: [] },
     { road: 'Gartenstraße', s: -1, skip: [] },
     { road: 'Marktstraße', s: -1, skip: [[24, 68]] },
@@ -381,6 +382,11 @@ export function buildCity(ctx) {
     const wf = rd.c + s * (RW + SW + SET);     // Lage der Hausfronten
     const theta = rd.axis === 'x' ? (s < 0 ? 0 : Math.PI) : (s < 0 ? Math.PI / 2 : -Math.PI / 2);
     for (const [p, q] of subtract(a0, a1, stripCuts)) {
+      if (side.res) {   // Wohnhäuser: Vorgärten (entstehen pro Haus in shopHouse) statt Pflaster
+        const w0 = rd.c + s * (RW + SW);
+        if (rd.axis === 'x') markBuilt(p, Math.min(w0, wf), q, Math.max(w0, wf)); else markBuilt(Math.min(w0, wf), p, Math.max(w0, wf), q);
+        continue;
+      }
       along(rd, p, q, Math.min(wf, rd.c + s * (RW + SW)), Math.max(wf, rd.c + s * (RW + SW)), 0, 0.12, cobbleParts);
       const w0 = rd.c + s * (RW + SW), w1 = wf;
       colliders.push(rd.axis === 'x'
@@ -400,10 +406,10 @@ export function buildCity(ctx) {
         const al = dir > 0 ? at : at + w;
         const o = rd.axis === 'x' ? new V3(al, 0, wf) : new V3(wf, 0, al);
         const m = new THREE.Matrix4().makeRotationY(theta).setPosition(o);
-        const shop = SHOPS[shopNo++ % SHOPS.length];
+        const shop = side.res ? null : SHOPS[shopNo++ % SHOPS.length];
         const h = shopHouse(m, w, shop);
         hMax = Math.max(hMax, h);
-        if (shop.id === 'cafe' && !cafeSpot) cafeSpot = { m, w };
+        if (shop?.id === 'cafe' && !cafeSpot) cafeSpot = { m, w };
         at += w;
       }
       // eine Kollisionsbox pro Häuserzeile
@@ -421,14 +427,78 @@ export function buildCity(ctx) {
     if (b.c < a.from - 10 || b.c > a.to + 10 || a.c < b.from - 10 || a.c > b.to + 10) continue;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const x0 = b.c + sx * (RW + SW), x1 = b.c + sx * (RW + SW + SET), z0 = a.c + sz * (RW + SW), z1 = a.c + sz * (RW + SW + SET);
-      if (sz < 0 && a.name === 'Hauptstraße' && Math.abs(b.c) < 20) continue;
+      if (a.lane && (sx > 0 || sz > 0)) continue;                         // Gasse: nur die Ecke auf der Häuserseite
+      if (!a.lane && Math.abs(b.c - a.from) < 1 && sx < 0) continue;       // Hauptstraße beginnt an der Kreuzung
       cobbleParts.push(worldUV(new THREE.BoxGeometry(SET, 0.12, SET), new V3((x0 + x1) / 2, 0.06, (z0 + z1) / 2)).translate((x0 + x1) / 2, 0.06, (z0 + z1) / 2));
     }
   }
 
   // Ein Stadthaus mit Laden im Erdgeschoss. m: lokales System (Ursprung unten links an der Front, z zur Straße)
+  // Fenster mit Stuckrahmen, Sprossen, Sohlbank, optional Verdachung und Blumenkasten
+  function windowAt(m, stuck, cx, y0, wh, crown) {
+    const ww = 0.95;
+    B(m, trimParts, stuck, cx - ww / 2 - 0.1, y0 - 0.1, 0, cx + ww / 2 + 0.1, y0 + wh + 0.1, 0.05);
+    const lit = r() < 0.22;
+    Q(m, glassParts, lit ? 0xb9a585 : 0x2c3a44, cx, y0 + wh / 2, 0.055, ww, wh);
+    Q(m, trimParts, stuck, cx, y0 + wh / 2, 0.065, 0.05, wh);
+    Q(m, trimParts, stuck, cx, y0 + wh * 0.68 + 0.025, 0.066, ww, 0.05);
+    B(m, trimParts, stuck, cx - ww / 2 - 0.16, y0 - 0.16, 0, cx + ww / 2 + 0.16, y0 - 0.08, 0.14);          // Sohlbank
+    if (crown) B(m, trimParts, stuck, cx - ww / 2 - 0.2, y0 + wh + 0.1, 0, cx + ww / 2 + 0.2, y0 + wh + 0.22, 0.16);   // Verdachung
+    if (r() < 0.2) {
+      B(m, trimParts, 0x5b3d2a, cx - ww / 2, y0 - 0.08, 0.06, cx + ww / 2, y0 + 0.1, 0.3);
+      for (let k = 0; k < 5; k++) B(m, trimParts, [0xc8455a, 0xe9a0b4, 0xf2f0e8, 0xd9774a][k % 4], cx - ww / 2 + 0.08 + k * 0.19, y0 + 0.1, 0.12, cx - ww / 2 + 0.2 + k * 0.19, y0 + 0.22, 0.26);
+    }
+  }
+
+  // Hecke (leicht verbeult) als Weltobjekt; rot: Drehung um y, Kollision als achsparalleles Rechteck
+  function hedge(cx, cz, len, rot, h = 0.85, d = 0.55, col = 0x3f6a32) {
+    const segs = Math.max(1, Math.round(len / 0.7));
+    const g = jitter(new THREE.BoxGeometry(len, h, d, segs, 2, 1), 0.12, Math.round(cx * 7 + cz * 13));
+    flatParts.push(part(g, col, new V3(cx, h / 2, cz), rot, new V3(1, 1, 1), 0.5, r));
+    const along = Math.abs(Math.sin(rot)) < 0.5;   // entlang x
+    const hx = along ? len / 2 : d / 2, hz = along ? d / 2 : len / 2;
+    colliders.push({ minX: cx - hx, maxX: cx + hx, minY: 0, maxY: h, minZ: cz - hz, maxZ: cz + hz });
+  }
+  // Hecke von a bis b entlang einer Achse mit Lücken (Durchgänge)
+  function hedgeLine(axis, c, a, b, gaps = [], h, d) {
+    const segs = gaps.reduce((parts, [g0, g1]) => parts.flatMap(([p0, p1]) => (g1 <= p0 || g0 >= p1 ? [[p0, p1]] : [[p0, g0], [g1, p1]].filter(([u, v]) => v - u > 0.3))), [[a, b]]);
+    for (const [p0, p1] of segs) {
+      for (let p = p0; p < p1 - 0.05; p += 6) {
+        const q = Math.min(p1, p + 6), mid = (p + q) / 2;
+        if (axis === 'x') hedge(mid, c, q - p, 0, h, d); else hedge(c, mid, q - p, Math.PI / 2, h, d);
+      }
+    }
+  }
+
+  // Vorgarten vor einem Wohnhaus (lokale Koordinaten, Front bei z 0, Gehweg ab z = SET)
+  function frontGarden(m, w, doorX) {
+    const rot = Math.atan2(m.elements[8], m.elements[0]);
+    const W = (x, z) => new V3(x, 0, z).applyMatrix4(m);
+    // Weg von der Haustür zum Gehweg, Gartentürchen
+    B(m, trimParts, 0xcfc4ae, doorX - 0.05, 0.0, 0.45, doorX + 1.05, 0.04, SET);
+    const hz = SET - 0.3;
+    for (const [x0, x1] of [[0.05, doorX - 0.1], [doorX + 1.1, w - 0.05]]) {
+      if (x1 - x0 < 0.4) continue;
+      const c = W((x0 + x1) / 2, hz);
+      const segs = Math.max(1, Math.round((x1 - x0) / 0.7));
+      flatParts.push(part(jitter(new THREE.BoxGeometry(x1 - x0, 0.75, 0.45, segs, 2, 1), 0.1, Math.round(c.x * 7 + c.z * 3)), 0x45703a, new V3(c.x, 0.375, c.z), rot, new V3(1, 1, 1), 0.5, r));
+      const a = W(x0, hz - 0.22), b = W(x1, hz + 0.22);
+      colliders.push({ minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: 0, maxY: 0.75, minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z) });
+    }
+    // Gartentürchen (offen, an der Hecke) – zwei Pfosten
+    for (const px of [doorX - 0.08, doorX + 1.08]) B(m, trimParts, 0x2b2b2b, px - 0.04, 0, hz - 0.04, px + 0.04, 0.95, hz + 0.04);
+    // Büsche und Blumen zwischen Haus und Hecke
+    for (let x = 0.5; x < w - 0.4; x += 0.9 + r() * 0.8) {
+      if (x > doorX - 0.4 && x < doorX + 1.4) continue;
+      const c = W(x, 0.75 + r() * 0.5);
+      if (r() < 0.45) flatParts.push(part(jitter(new THREE.IcosahedronGeometry(0.35 + r() * 0.2, 1), 0.12, x * 17 + c.z), leaf[Math.floor(r() * leaf.length)], new V3(c.x, 0.35, c.z), r() * 6, new V3(1, 0.8, 1), 1, r));
+      else for (let k = 0; k < 5; k++) smoothParts.push(part(new THREE.IcosahedronGeometry(0.07, 0), [0xc8455a, 0xe9a0b4, 0xf2f0e8, 0xd9774a, 0xb46ae0][Math.floor(r() * 5)], new V3(c.x + (r() - 0.5) * 0.5, 0.25 + r() * 0.25, c.z + (r() - 0.5) * 0.4)));
+    }
+  }
+
   function shopHouse(m, w, shop) {
-    const floors = 3 + (r() < 0.45 ? 1 : 0), GH = 4.0, UH = 3.1, H = GH + (floors - 1) * UH + 0.5;
+    const res = !shop;   // Wohnhaus: niedriger, Haustür statt Schaufenster
+    const floors = res ? 2 + (r() < 0.55 ? 1 : 0) : 3 + (r() < 0.45 ? 1 : 0), GH = res ? 3.3 : 4.0, UH = 3.1, H = GH + (floors - 1) * UH + 0.5;
     const wall = FACADE[Math.floor(r() * FACADE.length)], stuck = STUCK[Math.floor(r() * STUCK.length)];
     B(m, wallParts, wall, 0, 0, -D, w, H, 0);
     // Gesimse: über dem Laden und unter dem Dach, Lisenen an den Hauskanten
@@ -436,6 +506,24 @@ export function buildCity(ctx) {
     B(m, trimParts, stuck, -0.02, H - 0.4, 0, w + 0.02, H - 0.25, 0.12);
     B(m, trimParts, stuck, -0.04, H - 0.25, 0, w + 0.04, H, 0.28);
     B(m, trimParts, stuck, 0, GH + 0.2, 0, 0.22, H - 0.4, 0.05); B(m, trimParts, stuck, w - 0.22, GH + 0.2, 0, w, H - 0.4, 0.05);
+    if (res) {
+      // Sockel, Haustür mit Oberlicht und kleinem Vordach, Fenster mit Stuck
+      B(m, trimParts, 0x9a9288, 0, 0, 0, w, 0.55, 0.06);
+      const doorX = r() < 0.5 ? w - 1.55 : 0.55;
+      const dc = [0x3a2a22, 0x2c4a3e, 0x5a2a32, 0x2a3550, 0x6b4a2a][Math.floor(r() * 5)];
+      B(m, trimParts, stuck, doorX - 0.14, 0, 0, doorX + 1.14, 2.95, 0.06);
+      B(m, trimParts, dc, doorX, 0.15, 0.06, doorX + 1.0, 2.3, 0.09);
+      for (const yy of [0.5, 1.35]) B(m, trimParts, dc, doorX + 0.12, yy, 0.09, doorX + 0.88, yy + 0.65, 0.11);   // Kassetten
+      B(m, glassParts, 0x3a4246, doorX + 0.06, 2.4, 0.06, doorX + 0.94, 2.8, 0.075);
+      B(m, trimParts, 0xc9a24a, doorX + 0.8, 1.15, 0.09, doorX + 0.86, 1.3, 0.13);
+      B(m, trimParts, 0x8a8580, doorX - 0.25, 0, 0, doorX + 1.25, 0.16, 0.45);                  // Stufe
+      B(m, trimParts, 0x3a3a38, doorX - 0.3, 3.0, 0, doorX + 1.3, 3.07, 0.75);                  // Vordach
+      for (const xx of [doorX - 0.25, doorX + 1.2]) B(m, trimParts, 0x3a3a38, xx, 2.75, 0, xx + 0.05, 3.0, 0.7);
+      const f0 = doorX < 1 ? 1.9 : 0.3, f1 = doorX < 1 ? w - 0.3 : w - 1.9;
+      const nw = Math.max(1, Math.round((f1 - f0) / 2.1));
+      for (let i = 0; i < nw; i++) windowAt(m, stuck, f0 + (i + 0.5) * (f1 - f0) / nw, 0.95, 1.6, false);
+      frontGarden(m, w, doorX);
+    } else {
     // Ladenfront: Pfeiler, Sockel, Schaufenster, Tür, Schild
     const sf = shop.front;
     B(m, trimParts, sf, 0, 0, 0, 0.35, GH - 0.05, 0.1); B(m, trimParts, sf, w - 0.35, 0, 0, w, GH - 0.05, 0.1);
@@ -475,24 +563,12 @@ export function buildCity(ctx) {
       atlasPlane(0.8, 0.5, atlas.emblem[shop.id], new THREE.Matrix4().multiplyMatrices(pm, new THREE.Matrix4().makeTranslation(0, 0, 0.012)));
       atlasPlane(0.8, 0.5, atlas.emblem[shop.id], new THREE.Matrix4().multiplyMatrices(pm, new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -0.012)));
     }
+    }
     // Obergeschosse: hohe Fenster mit Stuckverdachung, manchmal Blumenkasten
     const n = Math.max(2, Math.round((w - 0.6) / 2.1));
     for (let f = 1; f < floors; f++) {
       const y0 = GH + (f - 1) * UH + 0.75, wh = f === 1 ? 1.75 : 1.55;
-      for (let i = 0; i < n; i++) {
-        const cx = 0.3 + (i + 0.5) * (w - 0.6) / n, ww = 0.95;
-        B(m, trimParts, stuck, cx - ww / 2 - 0.1, y0 - 0.1, 0, cx + ww / 2 + 0.1, y0 + wh + 0.1, 0.05);
-        const lit = r() < 0.22;
-        Q(m, glassParts, lit ? 0xb9a585 : 0x2c3a44, cx, y0 + wh / 2, 0.055, ww, wh);
-        Q(m, trimParts, stuck, cx, y0 + wh / 2, 0.065, 0.05, wh);
-        Q(m, trimParts, stuck, cx, y0 + wh * 0.68 + 0.025, 0.066, ww, 0.05);
-        B(m, trimParts, stuck, cx - ww / 2 - 0.16, y0 - 0.16, 0, cx + ww / 2 + 0.16, y0 - 0.08, 0.14);          // Sohlbank
-        if (f === 1) B(m, trimParts, stuck, cx - ww / 2 - 0.2, y0 + wh + 0.1, 0, cx + ww / 2 + 0.2, y0 + wh + 0.22, 0.16);   // Verdachung
-        if (r() < 0.2) {
-          B(m, trimParts, 0x5b3d2a, cx - ww / 2, y0 - 0.08, 0.06, cx + ww / 2, y0 + 0.1, 0.3);
-          for (let k = 0; k < 5; k++) B(m, trimParts, [0xc8455a, 0xe9a0b4, 0xf2f0e8, 0xd9774a][k % 4], cx - ww / 2 + 0.08 + k * 0.19, y0 + 0.1, 0.12, cx - ww / 2 + 0.2 + k * 0.19, y0 + 0.22, 0.26);
-        }
-      }
+      for (let i = 0; i < n; i++) windowAt(m, stuck, 0.3 + (i + 0.5) * (w - 0.6) / n, y0, wh, f === 1);
     }
     // Dach: Satteldach parallel zur Straße, mit Gaube
     const rise = 2.4 + r() * 1.2, roofC = ROOFC[Math.floor(r() * ROOFC.length)];
@@ -564,11 +640,189 @@ export function buildCity(ctx) {
   for (const a of ROADS.filter((x) => x.axis === 'x')) for (const b of ROADS.filter((x) => x.axis === 'z')) {
     if (b.c < a.from - 10 || b.c > a.to + 10 || a.c < b.from - 10 || a.c > b.to + 10) continue;
     const k = RW + SW + 1.6;
-    if (b.c > a.from + 5 && a.c < b.to - 5) kiosk(b.c - k - 1.5, a.c + k);
+    if (!a.lane && Math.abs(b.c - a.from) < 1) continue;                 // Kreuzung schon von der Gasse versorgt
+    if (!a.lane && b.c > a.from + 5 && a.c < b.to - 5) kiosk(b.c - k - 1.5, a.c + k);
     tub(b.c + k, a.c - k); tub(b.c - k, a.c - k);
   }
-  // Hauptstraße vor unserem Haus: Bänke, Kübel und eine Litfaßsäule
-  kiosk(-20, 13.0); bench(24, 12.6, 0); bench(-28, 12.6, 0); tub(18.5, 12.8); tub(-17.5, 12.8); tub(30, 26.2); bench(10, 26.4, Math.PI); bench(-12, 26.4, Math.PI);
+  // Ende der Gasse im Westen: Poller, dahinter geht es zu Fuß ins Grüne
+  {
+    const x = ROADS[0].from + 0.4;
+    for (let z = ROADS[0].c - RW + 0.6; z < ROADS[0].c + RW; z += 1.3) {
+      smoothParts.push(part(new THREE.CylinderGeometry(0.09, 0.11, 0.9, 10), 0x24332c, new V3(x, 0.45, z)), part(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10), 0xc9a24a, new V3(x, 0.8, z)));
+      colliders.push({ minX: x - 0.12, maxX: x + 0.12, minY: 0, maxY: 0.9, minZ: z - 0.12, maxZ: z + 0.12 });
+    }
+  }
+
+  // ------------------------------------------------------------ Stadtpark (gegenüber von Haus Nr. 24): Kieswege, Teich, Bäume, Bänke
+  buildPark();
+  function buildPark() {
+    const P = PARK, pd = P.pond;
+    const ring = (t, grow = 0) => new V3(pd.x + (pd.rx + grow) * Math.cos(t), 0, pd.z + (pd.rz + grow) * Math.sin(t));
+    const RG = 3.5;                                  // Rundweg: so weit außerhalb des Teichufers
+    const deg = (d) => (d * Math.PI) / 180;
+    // Wege als Kurven durch Stützpunkte [x, z]
+    const V = (x, z) => new V3(x, 0, z);
+    const curves = [
+      new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => ring((i / 16) * Math.PI * 2, RG)), true),          // Rundweg
+      new THREE.CatmullRomCurve3([V(0, 24.9), V(1.2, 31), V(-2.5, 38), V(-5, 43.5), ring(deg(270), RG)]),                  // Tor gegenüber dem Haus
+      new THREE.CatmullRomCurve3([V(-30, 24.9), V(-29.5, 33), V(-26, 42), ring(deg(210), RG)]),                             // Westeingang
+      new THREE.CatmullRomCurve3([V(22, 24.9), V(23.5, 33), V(28.5, 41.5), V(37, 45.2), V(44.5, 51.5), V(47.5, 59.8)]),   // hinter dem Pflanzenladen
+      new THREE.CatmullRomCurve3([ring(0, RG), V(20, 62.5), V(32, 60.5), V(44, 60.2), V(55, 62)]),                        // zur Lindenallee
+      new THREE.CatmullRomCurve3([ring(deg(90), RG), V(-3, 79), V(9, 84), V(27, 84.5), V(42, 87), V(55, 86)]),            // Nordweg
+      new THREE.CatmullRomCurve3([ring(deg(180), RG), V(-31, 64), V(-39, 70), V(-48, 74)]),                                 // ins Grüne
+    ];
+    const HW = 1.1;                                  // halbe Wegbreite
+    const pos = [], idx = [], samples = [];
+    curves.forEach((cv, ci) => {
+      const len = cv.getLength(), n = Math.ceil(len / 0.8), y = 0.03 + ci * 0.002, base = pos.length / 3;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, p = cv.getPointAt(t), tg = cv.getTangentAt(t);
+        const nx = -tg.z, nz = tg.x, l = Math.hypot(nx, nz) || 1;
+        pos.push(p.x + (nx / l) * HW, y, p.z + (nz / l) * HW, p.x - (nx / l) * HW, y, p.z - (nz / l) * HW);
+        if (i < n) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+        if (i % 2 === 0) samples.push({ p, nx: nx / l, nz: nz / l, ci, t, len });
+      }
+    });
+    {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i], pos[i + 2]);
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      // Normalen einheitlich nach oben (Reihenfolge der Seiten kann je nach Kurvenrichtung kippen)
+      const nr = g.attributes.normal; for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0);
+      const paths = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex.gravel, color: 0xf2e6cc, roughness: 1, side: THREE.DoubleSide }));
+      paths.receiveShadow = true;
+      scene.add(paths);
+    }
+    for (const s of samples) markBuilt(s.p.x - 1.4, s.p.z - 1.4, s.p.x + 1.4, s.p.z + 1.4);
+    const nearPath = (x, z, d) => samples.some((s) => Math.hypot(s.p.x - x, s.p.z - z) < d);
+    const inPond = (x, z, grow = 0) => ((x - pd.x) / (pd.rx + grow)) ** 2 + ((z - pd.z) / (pd.rz + grow)) ** 2 < 1;
+    const blocked = [];                              // Laternen, Bänke, Beete: Abstand für Bäume
+    const PS = { x0: PLANTSHOP.x0 + PLANT_DX - 2, x1: PLANTSHOP.x1 + PLANT_DX + 2, z0: 24, z1: PLANTSHOP.z1 + 3 };
+    const inShop = (x, z) => x > PS.x0 && x < PS.x1 && z > PS.z0 && z < PS.z1;
+
+    // Hecke an der Gasse (Eingänge bei x −30, 0, 22) und an der Lindenallee (Eingänge bei z 62, 86)
+    hedgeLine('x', P.z0 + 0.45, P.x0, PS.x0 + 1.5, [[-31.6, -28.4], [-1.6, 1.6], [20.4, 23.6]], 1.05, 0.7);
+    hedgeLine('z', P.x1 - 0.2, PS.z1 - 1, P.z1, [[60.2, 63.8], [84.2, 87.8]], 1.05, 0.7);
+    for (const x of [-31.6, -28.4, -1.6, 1.6, 20.4, 23.6]) smoothParts.push(part(new THREE.BoxGeometry(0.32, 1.25, 0.32), 0x9a948a, new V3(x + (x === -31.6 || x === -1.6 || x === 20.4 ? -0.16 : 0.16), 0.62, P.z0 + 0.45)), part(new THREE.SphereGeometry(0.16, 10, 8), 0x9a948a, new V3(x + (x === -31.6 || x === -1.6 || x === 20.4 ? -0.16 : 0.16), 1.38, P.z0 + 0.45)));
+
+    // Teich: Wasser, Steinrand, Seerosen, Schilf
+    {
+      const wg = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2).scale(pd.rx, 1, pd.rz).translate(pd.x, 0.04, pd.z);
+      const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0x5d8f94, roughness: 0.12, metalness: 0.25 }));
+      water.receiveShadow = true;
+      scene.add(water);
+      const bank = new THREE.RingGeometry(0.97, 1.09, 64).rotateX(-Math.PI / 2).scale(pd.rx, 1, pd.rz).translate(pd.x, 0.035, pd.z);
+      scene.add(new THREE.Mesh(bank, new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 1 })));
+      markBuilt(pd.x - pd.rx - 1.5, pd.z - pd.rz - 1.5, pd.x + pd.rx + 1.5, pd.z + pd.rz + 1.5);
+      const STONE = [0x8d8c86, 0x9d978c, 0x7c7a74, 0xa8a196];
+      for (let i = 0; i < 90; i++) {
+        const t = (i / 90) * Math.PI * 2 + r() * 0.04, s = 0.22 + r() * 0.28, k = 1.01 + r() * 0.06;
+        const x = pd.x + pd.rx * k * Math.cos(t), z = pd.z + pd.rz * k * Math.sin(t);
+        flatParts.push(part(jitter(new THREE.DodecahedronGeometry(s, 0), 0.25 * s, i * 7 + 3), STONE[i % 4], new V3(x, s * 0.25, z), r() * 6, new V3(1.3, 0.6, 1), 1, r));
+      }
+      for (let i = 0; i < 18; i++) {
+        const t = r() * Math.PI * 2, k = 0.25 + r() * 0.6, x = pd.x + pd.rx * k * Math.cos(t), z = pd.z + pd.rz * k * Math.sin(t), s = 0.3 + r() * 0.25;
+        smoothParts.push(part(new THREE.CylinderGeometry(s, s, 0.02, 12, 1, false, 0.3, Math.PI * 2 - 0.6), 0x4f8a37, new V3(x, 0.06, z), r() * 6));
+        if (r() < 0.45) {
+          const fc = r() < 0.6 ? 0xf2a6c2 : 0xf6f2ea;
+          for (let k2 = 0; k2 < 5; k2++) smoothParts.push(part(new THREE.ConeGeometry(0.06, 0.14, 4), fc, new V3(x + Math.cos(k2 * 1.26) * 0.06, 0.12, z + Math.sin(k2 * 1.26) * 0.06), k2));
+          smoothParts.push(part(new THREE.SphereGeometry(0.035, 6, 4), 0xf2c53d, new V3(x, 0.15, z)));
+        }
+      }
+      for (const t0 of [deg(20), deg(130), deg(155), deg(300), deg(330)]) {
+        for (let i = 0; i < 16; i++) {
+          const t = t0 + (r() - 0.5) * 0.25, k = 0.86 + r() * 0.12, h = 0.9 + r() * 0.8;
+          const x = pd.x + pd.rx * k * Math.cos(t), z = pd.z + pd.rz * k * Math.sin(t);
+          smoothParts.push(part(new THREE.ConeGeometry(0.025, h, 4), 0x7d8f45, new V3(x, h / 2, z), r() * 3));
+          if (r() < 0.35) smoothParts.push(part(new THREE.CylinderGeometry(0.035, 0.035, 0.18, 6), 0x5a3a24, new V3(x, h * 0.85, z)));
+        }
+      }
+      // nicht ins Wasser laufen: Streifen innerhalb der Ellipse
+      for (let i = 0; i < 12; i++) {
+        const u0 = -1 + (i / 12) * 2, u1 = -1 + ((i + 1) / 12) * 2, um = (u0 + u1) / 2;
+        const half = pd.rz * Math.sqrt(1 - um * um) * 0.98;
+        colliders.push({ minX: pd.x + u0 * pd.rx * 0.97, maxX: pd.x + u1 * pd.rx * 0.97, minY: 0, maxY: 1, minZ: pd.z - half, maxZ: pd.z + half });
+      }
+    }
+
+    // Laternen entlang der Wege (seitlich versetzt), Bänke am Rundweg mit Blick auf den Teich
+    {
+      const placed = [];
+      curves.forEach((cv, ci) => {
+        const len = cv.getLength(), n = Math.max(1, Math.floor(len / 20));
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n, p = cv.getPointAt(t), tg = cv.getTangentAt(t);
+          const side = (i + ci) % 2 ? 1 : -1, x = p.x - tg.z * side * (HW + 0.5), z = p.z + tg.x * side * (HW + 0.5);
+          if (placed.some(([a, b]) => Math.hypot(a - x, b - z) < 9) || inPond(x, z, 1) || inShop(x, z) || z < P.z0 + 1.5) continue;
+          placed.push([x, z]); blocked.push([x, z, 2]);
+          lamp(x, z);
+        }
+      });
+      for (const a of [30, 60, 120, 145, 240, 320]) {
+        const t = deg(a), p = ring(t, RG + HW + 0.9), rot = Math.atan2(pd.x - p.x, pd.z - p.z);
+        bench(p.x, p.z, rot); blocked.push([p.x, p.z, 2.5]);
+      }
+      for (const [x, z] of [[-30.5, 70], [12, 86.8], [35.5, 48.5]]) bench(x, z, Math.atan2(pd.x - x, pd.z - z)), blocked.push([x, z, 2.5]);
+    }
+
+    // zwei runde Blumenbeete am Eingang gegenüber dem Gartentor
+    for (const bx of [-3.6, 4.4]) {
+      const bz = 29.5;
+      smoothParts.push(part(new THREE.CylinderGeometry(1.4, 1.45, 0.2, 24), 0x5a4030, new V3(bx, 0.1, bz)));
+      smoothParts.push(part(new THREE.TorusGeometry(1.45, 0.09, 6, 28).rotateX(Math.PI / 2), 0x9a948a, new V3(bx, 0.18, bz)));
+      for (let i = 0; i < 55; i++) {
+        const a = r() * 6.28, d = Math.sqrt(r()) * 1.25;
+        smoothParts.push(part(new THREE.IcosahedronGeometry(0.07 + r() * 0.04, 0), [0xc8455a, 0xe9a0b4, 0xf2f0e8, 0xd94a6a, 0xf2a6c2][i % 5], new V3(bx + Math.cos(a) * d, 0.32 + r() * 0.2, bz + Math.sin(a) * d)));
+      }
+      flatParts.push(part(jitter(new THREE.IcosahedronGeometry(0.45, 1), 0.12, bx * 9), 0x3f7a30, new V3(bx, 0.45, bz), 0, new V3(1, 1.3, 1)));
+      colliders.push({ minX: bx - 1.4, maxX: bx + 1.4, minY: 0, maxY: 0.3, minZ: bz - 1.4, maxZ: bz + 1.4 });
+      blocked.push([bx, bz, 3]);
+      markBuilt(bx - 1.5, bz - 1.5, bx + 1.5, bz + 1.5);
+    }
+    // Schild „Stadtpark“ am Eingang
+    {
+      const t = T.sign([{ text: 'Stadtpark' }, { text: 'Teich · Rosenbeete · Spielwiese', small: true }], { w: 512, h: 192, bg: '#24332c', fg: '#f3ead2', border: '#c9a24a' });
+      const fm = new THREE.MeshStandardMaterial({ color: 0x24332c, roughness: 0.7 }), sm = new THREE.MeshStandardMaterial({ map: t });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.56, 0.05), [fm, fm, fm, fm, fm, sm]);
+      board.position.set(-3.4, 1.55, P.z0 - 0.05); board.castShadow = true;
+      scene.add(board);
+      for (const dx of [-0.65, 0.65]) smoothParts.push(part(new THREE.BoxGeometry(0.07, 1.85, 0.07), 0x24332c, new V3(-3.4 + dx, 0.92, P.z0 - 0.05)));
+      colliders.push({ minX: -4.15, maxX: -2.65, minY: 0, maxY: 1.85, minZ: P.z0 - 0.12, maxZ: P.z0 + 0.02 });
+    }
+
+    // Parkbäume (zwei Trauerweiden am Teich, sonst Laubbäume), mit Abstand zu Wegen, Teich und Laden
+    const trees = [];
+    const parkTree = (x, z, s, willow = false) => {
+      smoothParts.push(part(new THREE.CylinderGeometry(0.14 * s, 0.24 * s, 3.2 * s, 7), 0x5e4330, new V3(x, 1.6 * s, z)));
+      const col = willow ? 0x8aac4a : leaf[Math.floor(r() * leaf.length)];
+      for (let i = 0; i < (willow ? 7 : 5); i++) {
+        const g = jitter(new THREE.IcosahedronGeometry((willow ? 1.0 : 1.2 + r() * 0.6) * s, 1), 0.3 * s, i * 13 + Math.round(x * 3 + z));
+        const a = r() * 6.28, d = i ? (willow ? 1.4 : 1.0) * s : 0;
+        flatParts.push(part(g, col, new V3(x + Math.cos(a) * d, (willow ? 2.9 + r() * 0.8 : 3.8 + r() * 1.2) * s, z + Math.sin(a) * d), r() * 6, willow ? new V3(1, 1.7, 1) : new V3(1, 1, 1), 1, r));
+      }
+      colliders.push({ minX: x - 0.25 * s, maxX: x + 0.25 * s, minY: 0, maxY: 4, minZ: z - 0.25 * s, maxZ: z + 0.25 * s });
+      trees.push([x, z]);
+    };
+    { const w1 = ring(deg(160), RG + HW + 3), w2 = ring(deg(345), RG + HW + 3); parkTree(w1.x, w1.z, 1.25, true); parkTree(w2.x, w2.z, 1.15, true); }
+    let tries = 0;
+    while (trees.length < 34 && tries++ < 3000) {
+      const x = P.x0 + 2 + r() * (P.x1 - P.x0 - 4), z = P.z0 + 3.5 + r() * (P.z1 - P.z0 - 5);
+      if (nearPath(x, z, HW + 2.6) || inPond(x, z, RG + HW + 2) || inShop(x, z) || x > P.x1 - 3) continue;
+      if (trees.some(([a, b]) => Math.hypot(a - x, b - z) < 7.5) || blocked.some(([a, b, d]) => Math.hypot(a - x, b - z) < d + 1.5)) continue;
+      parkTree(x, z, 1.2 + r() * 0.5);
+    }
+  }
+
+  // Pflaster-Vorplatz vor dem Pflanzenladen (an der Gasse)
+  {
+    const x0 = PLANTSHOP.x0 + PLANT_DX - 0.5, x1 = PLANTSHOP.x1 + PLANT_DX + 0.5, z0 = ROADS[0].c + RW + SW, z1 = PLANTSHOP.z0;
+    const c = new V3((x0 + x1) / 2, 0.06, (z0 + z1) / 2);
+    cobbleParts.push(worldUV(new THREE.BoxGeometry(x1 - x0, 0.12, z1 - z0), c).translate(c.x, c.y, c.z));
+    colliders.push({ minX: x0, maxX: x1, minY: 0, maxY: 0.12, minZ: z0, maxZ: z1 });
+    markBuilt(x0, z0, x1, z1);
+  }
 
   flush();
   const cobbles = new THREE.Mesh(mergeGeometries(cobbleParts), cobble);
@@ -578,8 +832,25 @@ export function buildCity(ctx) {
   // ------------------------------------------------------------ Baumarkt (Gebäude, Parkplatz) + Innenleben
   const store = buildStore({ ...ctx, markBuilt });
 
-  // ------------------------------------------------------------ Pflanzenladen „Blattwerk“ (gegenüber von Haus Nr. 24)
-  const plantshop = buildPlantShop({ ...ctx, markBuilt });
+  // ------------------------------------------------------------ Pflanzenladen „Blattwerk“ an der Parkecke
+  // plantshop.js baut den Laden bei x −7.5…7.5; alles, was dabei entsteht, wird um PLANT_DX nach Osten verschoben.
+  const plantshop = (() => {
+    const dx = PLANT_DX, n0 = scene.children.length, c0 = colliders.length, b0 = built.length;
+    const ps = buildPlantShop({ ...ctx, markBuilt });
+    for (const o of scene.children.slice(n0)) { o.position.x += dx; o.updateMatrixWorld(true); }
+    for (const c of colliders.slice(c0)) { c.minX += dx; c.maxX += dx; }
+    for (const b of built.slice(b0)) { b[0] += dx; b[2] += dx; }
+    for (const sl of new Set(ps.where.values())) if (sl?.p?.isVector3) sl.p.x += dx;
+    const cam = { position: new V3() };
+    return {
+      ...ps,
+      bounds: { ...ps.bounds, x0: ps.bounds.x0 + dx, x1: ps.bounds.x1 + dx },
+      seller: ps.seller.clone().setX(ps.seller.x + dx),
+      inside: (x, z) => ps.inside(x - dx, z),
+      placeAt: (x, z) => ps.placeAt(x - dx, z),
+      update(dt, camera) { cam.position.copy(camera.position); cam.position.x -= dx; ps.update(dt, cam); },
+    };
+  })();
 
   return {
     store, plantshop,

@@ -190,6 +190,26 @@ export function buildPlantShop(ctx) {
       }
     }
   }
+  // Seitenfassaden (Eckhaus am Park, frei stehend): Fenster mit Stuck, Gesimse rundum, Sockel
+  for (const sx of [-1, 1]) {
+    const xf = sx < 0 ? S.x0 : S.x1;
+    const SB = (hex, z0, y0, z1, y1, d0, d1) => trim.box(hex, xf + sx * d0, y0, z0, xf + sx * d1, y1, z1);
+    for (let f = 0; f <= 2; f++) {
+      const y0 = f === 0 ? 0.95 : GH + (f - 1) * UH + 0.7, wh = f === 0 ? 1.9 : f === 1 ? 1.75 : 1.5, ww = 1.0;
+      for (const cz of [29.8, 33.5, 37.2]) {
+        SB(CREAM, cz - ww / 2 - 0.12, y0 - 0.12, cz + ww / 2 + 0.12, y0 + wh + 0.12, 0, 0.05);
+        SB(0x2c3a44, cz - ww / 2, y0, cz + ww / 2, y0 + wh, 0.05, 0.06);
+        SB(CREAM, cz - 0.025, y0, cz + 0.025, y0 + wh, 0.06, 0.075);
+        SB(CREAM, cz - ww / 2, y0 + wh * 0.68, cz + ww / 2, y0 + wh * 0.68 + 0.05, 0.06, 0.075);
+        SB(CREAM, cz - ww / 2 - 0.18, y0 - 0.2, cz + ww / 2 + 0.18, y0 - 0.1, 0, 0.16);
+        if (f === 1) SB(CREAM, cz - ww / 2 - 0.22, y0 + wh + 0.12, cz + ww / 2 + 0.22, y0 + wh + 0.26, 0, 0.18);
+      }
+    }
+    SB(GREEN, S.z0, 0, S.z1, 0.62, 0, 0.06);
+    SB(CREAM, S.z0, 4.2, S.z1, 4.4, 0, 0.3);
+    SB(CREAM, S.z0, H - 0.4, S.z1, H - 0.25, 0, 0.14);
+    SB(CREAM, S.z0, H - 0.25, S.z1, H, 0, 0.3);
+  }
   for (const x of [S.x0, S.x1 - 0.24]) trim.box(CREAM, x, GH + 0.2, S.z0 - 0.06, x + 0.24, H - 0.4, S.z0);          // Lisenen
   trim.box(CREAM, S.x0 - 0.05, H - 0.4, S.z0 - 0.14, S.x1 + 0.05, H - 0.25, S.z0);
   trim.box(CREAM, S.x0 - 0.08, H - 0.25, S.z0 - 0.3, S.x1 + 0.08, H, S.z0);
@@ -713,7 +733,7 @@ export async function initPlantShop({ scene, camera, world, ui, dialog, openDial
     }
     paper.innerHTML = `${corner('left:6px;top:6px')}${corner('right:6px;top:6px;transform:scaleX(-1)')}${corner('left:6px;bottom:6px;transform:scaleY(-1)')}${corner('right:6px;bottom:6px;transform:scale(-1,-1)')}
       <button class="bw-close" title="Schließen (Esc / X)">✕</button>${body}
-      <div class="bw-foot">Pflanzenladen Blattwerk · Hauptstraße<br><span class="bw-stamp">${info.kind === 'supply' ? 'geprüft' : 'echt & lebendig'}</span></div>`;
+      <div class="bw-foot">Pflanzenladen Blattwerk · Am Stadtpark<br><span class="bw-stamp">${info.kind === 'supply' ? 'geprüft' : 'echt & lebendig'}</span></div>`;
     paper.querySelector('.bw-close').addEventListener('click', () => document.getElementById('dlg-close')?.click());
     paper.hidden = false;
     paper.scrollTop = 0;
