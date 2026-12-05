@@ -2,7 +2,6 @@
 import { byId, UNIT, CATEGORIES, coverageText, surfaceThumb, keyOf, parseKey } from './products.js';
 import { objectThumb } from './objects.js';
 
-const KEY = 'mein-zuhause-v1';
 // Grundriss-Version: ändert sich das Haus, kommt alles Aufgestellte/Verlegte zurück ins Inventar
 const HOUSE_VERSION = 4;
 // Startausstattung (in Packungen), damit man vor dem ersten Baumarkt-Besuch etwas ausprobieren kann
@@ -36,12 +35,16 @@ export function displayName(p, variant) {
 }
 
 export class Inventory {
-  constructor() {
+  // saves: Spielstände (saves.js); gespeichert wird immer in den Stand, der beim Laden aktuell war
+  // (auch wenn in einem anderen Tab inzwischen ein anderer gewählt wurde)
+  constructor(saves) {
+    this.saves = saves;
+    this.slot = saves.current;
     this.units = {};      // Schlüssel → Einheiten (Viertel / Wände / Stück)
     this.surfaces = {};   // Flächen-ID → Produkt-ID
     this.placed = [];     // aufgestellte Objekte
-    let data = null;
-    try { data = JSON.parse(localStorage.getItem(KEY)); } catch { /* kein Speicher verfügbar */ }
+    const data = saves.read(this.slot);
+    saves.touch(this.slot);
     if (data && data.units) {
       for (const [k, n] of Object.entries(data.units)) {
         const k2 = RENAMED[k] || k;
@@ -64,9 +67,8 @@ export class Inventory {
   }
 
   save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ house: HOUSE_VERSION, units: this.units, surfaces: this.surfaces, placed: this.placed })); } catch { /* egal */ }
+    this.saves.write(this.slot, { house: HOUSE_VERSION, units: this.units, surfaces: this.surfaces, placed: this.placed });
   }
-  reset() { try { localStorage.removeItem(KEY); } catch { /* egal */ } }
   count(key) { return this.units[key] || 0; }
   use(key, n = 1) {
     if (this.count(key) < n) return false;

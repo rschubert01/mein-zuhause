@@ -104,7 +104,7 @@ Starten: `./serve.sh` → http://localhost:8080
   - **Pflanzenblatt:** Beim Anklicken öffnet sich neben dem Produktfenster ein altes Pergament (Herkunft, Licht,
     Gießen, Luftfeuchte, Substrat, Temperatur, Besonderheiten, Giftigkeit + Blattskizze); bei Erde/Dünger
     „Was ist das? / Wofür? / Tipp“. Schließen mit Esc, X oder ✕.
-- **Spielmodus:** freies Spiel, keine Aufgaben. **Speichern:** automatisch im Browser.
+- **Spielmodus:** freies Spiel, keine Aufgaben. **Speichern:** automatisch im Browser, mehrere Spielstände (Startmenü → „wechseln / neu“).
 
 ## Meilensteine
 
@@ -141,7 +141,7 @@ Starten: `./serve.sh` → http://localhost:8080
 
 | #   | Inhalt | Status |
 |-----|--------|--------|
-| MP1 | Spielstände: wählen, neu (leeres Haus), umbenennen, löschen, Export/Import, Übernahme des alten Stands | offen |
+| MP1 | Spielstände: wählen, neu (leeres Haus), umbenennen, löschen, Export/Import, Übernahme des alten Stands (`src/saves.js`, `src/savesui.js`) | ✅ fertig zum Testen |
 | MP2 | Umbau: Haus und Inventar getrennt, alle Änderungen als Aktionen (Voraussetzung fürs Synchronisieren) | offen |
 | MP3 | Verbindung + Figuren: Einladungslink, Beitreten mit Namen, sich laufen sehen | offen |
 | MP4 | Gemeinsames Haus: Stand beim Beitreten, Verlegen/Aufstellen synchron, Gast-Inventare, Sperren | offen |

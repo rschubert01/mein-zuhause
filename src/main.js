@@ -6,6 +6,8 @@ import { createAvatar } from './avatar.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Interaction, restoreSurfaces } from './interaction.js';
 import { Inventory, InventoryUI } from './inventory.js';
+import { Saves } from './saves.js';
+import { SavesUI } from './savesui.js';
 import { Placement } from './placement.js';
 import { setEnvironment } from './models.js';
 import { initThumbs } from './objects.js';
@@ -100,7 +102,8 @@ function pickMirror() {
 registerMirror(world.mirror);
 
 // Inventar + gespeicherter Spielstand
-const inventory = new Inventory();
+const saves = new Saves();
+const inventory = new Inventory(saves);
 restoreSurfaces(world, inventory);
 const placement = new Placement(world, inventory, { scene, onMirror: registerMirror });
 placement.restore();
@@ -231,15 +234,9 @@ addEventListener('keydown', (e) => {
 
 loading.hidden = true;
 startBtn.hidden = false;
-$('reset').hidden = false;
+const savesUI = new SavesUI(saves, inventory.slot);
 
 startBtn.addEventListener('click', () => lockPointer());
-$('reset').addEventListener('click', () => {
-  if (confirm('Wirklich neu anfangen? Alles, was du verlegt hast, und dein Inventar werden zurückgesetzt.')) {
-    inventory.reset();
-    location.reload();
-  }
-});
 controls.addEventListener('lock', () => {
   overlay.hidden = true; hud.hidden = false;
   if (inventory.rebuilt) { inventory.rebuilt = false; inventory.save(); toast('Dein Haus wurde umgebaut – alles, was aufgestellt oder verlegt war, liegt wieder im Inventar.'); toastTimer = 7; }
@@ -289,4 +286,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // für Tests/Debugging
-window.game = { scene, camera, player, world, renderer, avatar, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };
+window.game = { saves, savesUI, scene, camera, player, world, renderer, avatar, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };

@@ -121,6 +121,28 @@
     #loading { font: italic 500 19px var(--f-text); color: var(--lilac); text-shadow: var(--glow-soft); }
     #error { color: #ff87a6; white-space: pre-wrap; text-align: left; font: 13px monospace; }
     .credits { margin-top: 14px; font: italic 500 13px/1.4 var(--f-text); color: var(--ink-faint); }
+    .panel[hidden], #save-line[hidden] { display: none; }
+
+    /* ------------------------------------------------------------ Spielstände */
+    #save-line { margin-top: 12px; font-size: 17px; color: var(--ink-dim); }
+    #save-line b { color: var(--rose); text-shadow: var(--glow-soft); }
+    #save-line button.link { padding: 0; font-size: 16px; }
+    #saves { width: min(560px, calc(100vw - 72px)); box-sizing: border-box; }
+    #saves h2 { margin: 0; font: 400 50px/1.1 var(--f-script); color: var(--rose); text-shadow: var(--glow), 0 2px 3px #000; }
+    #save-list { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; text-align: left; }
+    .save-row {
+      display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 5px;
+      background: rgba(10, 8, 13, 0.55); box-shadow: 0 0 0 1px #3d3546, inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .save-row.current { box-shadow: 0 0 0 1px #b88bd8, 0 0 12px rgba(220, 90, 200, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+    .save-info { flex: 1; min-width: 0; }
+    .save-title { font: 700 19px var(--f-text); color: var(--rose); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .save-tag { font: 700 10px var(--f-deco); letter-spacing: 0.08em; color: var(--lilac); text-shadow: var(--glow-soft); margin-left: 6px; }
+    .save-meta { font: italic 500 15px var(--f-text); color: var(--ink-faint); }
+    .save-links { display: flex; gap: 10px; }
+    .save-links button.link { padding: 0; font-size: 14px; }
+    .save-row button.play { padding: 6px 16px; font-size: 14px; }
+    #save-msg { min-height: 20px; color: #ff9bb8; font: italic 500 15px var(--f-text); }
 
     /* ------------------------------------------------------------ HUD */
     #crosshair {
@@ -311,7 +333,17 @@
 </head>
 <body>
   <div id="overlay">
-    <div class="panel frame">
+    <div id="saves" class="panel frame" hidden>
+      <h2>Spielstände</h2>
+      <div class="divider"></div>
+      <div id="save-list"></div>
+      <button id="save-new" class="ornate">Neues Haus</button>
+      <div id="save-msg"></div>
+      <div><button id="save-import" class="link">Spielstand aus Datei laden</button></div>
+      <div><button id="save-back" class="link">Zurück</button></div>
+      <input type="file" id="save-file" accept=".json,application/json" hidden>
+    </div>
+    <div id="menu" class="panel frame">
       <h1>Mein Zuhause</h1>
       <p class="sub">Meilenstein 5 · Beratung im Möbelhaus „Heimelig“</p>
       <div class="divider"></div>
@@ -329,7 +361,7 @@
       </table>
       <div id="loading">Welt wird gebaut …</div>
       <button id="start" class="ornate" hidden>Losspielen</button>
-      <div><button id="reset" class="link" hidden>Spielstand zurücksetzen</button></div>
+      <div id="save-line" hidden>Spielstand: <b id="save-name"></b> · <button id="save-manage" class="link">wechseln / neu</button></div>
       <div id="error"></div>
       <div class="credits">Spielfigur erstellt mit MakeHuman/MPFB (CC0). „Daisy Hair“ und „Gored Elephant Pants“ von Elvaerwyn,
         „Tennis Shoes“ von punkduck (CC-BY, MakeHuman Community). 3D: three.js (MIT).
