@@ -1,19 +1,11 @@
-// Inventar (gekaufte Artikel) + Spielstand im Browser + Inventar-Fenster (Kategorien, Suche, Vorschaubilder).
-import { byId, UNIT, CATEGORIES, coverageText, surfaceThumb, keyOf, parseKey } from './products.js';
+// Inventar (gekaufte Artikel) + Inventar-Fenster (Kategorien, Suche, Vorschaubilder).
+import { byId, UNIT, CATEGORIES, coverageText, surfaceThumb, parseKey } from './products.js';
 import { objectThumb } from './objects.js';
 
-// Grundriss-Version: ändert sich das Haus, kommt alles Aufgestellte/Verlegte zurück ins Inventar
-const HOUSE_VERSION = 4;
 // Startausstattung (in Packungen), damit man vor dem ersten Baumarkt-Besuch etwas ausprobieren kann
 const START = {
   'diele-eiche-natur': 6, 'fliese-weiss': 4, 'fliese-terrakotta': 5, 'teppich-hellgrau': 2,
   'tapete-rosenranke': 3, 'farbe-salbei': 2, 'farbe-reinweiss': 4,
-};
-// Artikel aus älteren Spielständen → neue IDs
-const RENAMED = {
-  'parkett-eiche': 'diele-eiche-natur', 'parkett-nuss': 'diele-nussbaum', 'fliese-marmor': 'fliese-carrara',
-  'teppich-grau': 'teppich-hellgrau', 'teppich-rosa': 'teppich-altrosa', 'tapete-rosen': 'tapete-rosenranke',
-  'tapete-streifen': 'tapete-streifen-mint', 'tapete-blumen-blau': 'tapete-vergissmeinnicht', 'farbe-weiss': 'farbe-reinweiss',
 };
 const PLURAL = { Paket: 'Pakete', Karton: 'Kartons', Rolle: 'Rollen', Eimer: 'Eimer' };
 
@@ -34,55 +26,25 @@ export function displayName(p, variant) {
   return p.kind === 'object' && p.variants.length > 1 ? `${p.name} · ${variant.name}` : p.name;
 }
 
+// Inventar EINER Person: Schlüssel → Einheiten (Viertel / Wände / Stück). Ohne Angabe gibt es die Startausstattung.
+// Geändert wird nur über Aktionen (actions.js), die danach den Spielstand speichern.
 export class Inventory {
-  // saves: Spielstände (saves.js); gespeichert wird immer in den Stand, der beim Laden aktuell war
-  // (auch wenn in einem anderen Tab inzwischen ein anderer gewählt wurde)
-  constructor(saves) {
-    this.saves = saves;
-    this.slot = saves.current;
-    this.units = {};      // Schlüssel → Einheiten (Viertel / Wände / Stück)
-    this.surfaces = {};   // Flächen-ID → Produkt-ID
-    this.placed = [];     // aufgestellte Objekte
-    const data = saves.read(this.slot);
-    saves.touch(this.slot);
-    if (data && data.units) {
-      for (const [k, n] of Object.entries(data.units)) {
-        const k2 = RENAMED[k] || k;
-        if (parseKey(k2)) this.units[k2] = (this.units[k2] || 0) + n;
-      }
-      for (const [s, id] of Object.entries(data.surfaces || {})) {
-        const id2 = RENAMED[id] || id;
-        if (byId[id2]) this.surfaces[s] = id2;
-      }
-      this.placed = (data.placed || []).filter((o) => parseKey(o.key));
-      if ((data.house || 1) !== HOUSE_VERSION && (this.placed.length || Object.keys(this.surfaces).length)) {
-        for (const o of this.placed) this.units[o.key] = (this.units[o.key] || 0) + 1;
-        for (const id of Object.values(this.surfaces)) this.units[id] = (this.units[id] || 0) + 1;
-        this.placed = []; this.surfaces = {};
-        this.rebuilt = true;
-      }
-    } else {
-      for (const [id, packs] of Object.entries(START)) this.units[id] = packs * byId[id].perPack;
-    }
+  constructor(units = null) {
+    this.units = {};
+    this.onChange = null;
+    if (units) Object.assign(this.units, units);
+    else for (const [id, packs] of Object.entries(START)) this.units[id] = packs * byId[id].perPack;
   }
-
-  save() {
-    this.saves.write(this.slot, { house: HOUSE_VERSION, units: this.units, surfaces: this.surfaces, placed: this.placed });
-  }
+  changed() { this.onChange?.(); }
   count(key) { return this.units[key] || 0; }
   use(key, n = 1) {
     if (this.count(key) < n) return false;
     this.units[key] -= n;
     if (this.units[key] <= 0) delete this.units[key];
-    this.save();
+    this.changed();
     return true;
   }
-  give(key, units) { this.units[key] = this.count(key) + units; this.save(); }
-  addPacks(p, variant, packs) {
-    const key = keyOf(p, variant?.id);
-    this.give(key, p.kind === 'object' ? packs : packs * p.perPack);
-    return key;
-  }
+  give(key, units) { this.units[key] = this.count(key) + units; this.changed(); }
   entries() {
     return Object.keys(this.units).filter((k) => this.units[k] > 0).map((k) => ({ key: k, ...parseKey(k) })).filter((e) => e.p);
   }

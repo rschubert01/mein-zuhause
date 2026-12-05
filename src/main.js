@@ -5,7 +5,9 @@ import { Player } from './player.js';
 import { createAvatar } from './avatar.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Interaction, restoreSurfaces } from './interaction.js';
-import { Inventory, InventoryUI } from './inventory.js';
+import { InventoryUI } from './inventory.js';
+import { SaveGame } from './savegame.js';
+import { Actions } from './actions.js';
 import { Saves } from './saves.js';
 import { SavesUI } from './savesui.js';
 import { Placement } from './placement.js';
@@ -103,10 +105,13 @@ registerMirror(world.mirror);
 
 // Inventar + gespeicherter Spielstand
 const saves = new Saves();
-const inventory = new Inventory(saves);
-restoreSurfaces(world, inventory);
-const placement = new Placement(world, inventory, { scene, onMirror: registerMirror });
+const game = new SaveGame(saves);
+const inventory = game.inventory;
+restoreSurfaces(world, game.house.surfaces);
+const placement = new Placement(world, game.house, { scene, onMirror: registerMirror });
 placement.restore();
+// alle Änderungen an Haus und Inventar laufen über Aktionen (später auch übers Netz)
+const actions = new Actions({ game, placement, world });
 // Spiegelwand im Baumarkt: auch dort sieht man sich im nächsten Spiegel
 for (const m of world.store.mirrorSurfaces || []) placement.realMirrors(m, 512);
 const invUI = new InventoryUI(inventory);
@@ -162,7 +167,7 @@ function closeInventory(relock) {
 }
 
 // Produktfenster im Baumarkt
-const dialog = new ProductDialog(inventory, toast);
+const dialog = new ProductDialog(inventory, actions, toast);
 function openDialog(p, variant = null) {
   if (guide.active && guide.active.p === p) guide.stop();   // angekommen und angeschaut
   uiMode = 'dialog';
@@ -183,7 +188,7 @@ function showPause() {
   startBtn.textContent = 'Weiterspielen';
 }
 
-const interaction = new Interaction(camera, world, ui, inventory, placement, { openInventory, toast });
+const interaction = new Interaction(camera, world, ui, inventory, placement, actions, { openInventory, toast });
 
 // Baumarkt: Angestellte Lena, Suchfenster und Wegweiser (Pfeile am Boden)
 const employee = await createEmployee(scene, world, camera, ui);
@@ -234,12 +239,12 @@ addEventListener('keydown', (e) => {
 
 loading.hidden = true;
 startBtn.hidden = false;
-const savesUI = new SavesUI(saves, inventory.slot);
+const savesUI = new SavesUI(saves, game.slot);
 
 startBtn.addEventListener('click', () => lockPointer());
 controls.addEventListener('lock', () => {
   overlay.hidden = true; hud.hidden = false;
-  if (inventory.rebuilt) { inventory.rebuilt = false; inventory.save(); toast('Dein Haus wurde umgebaut – alles, was aufgestellt oder verlegt war, liegt wieder im Inventar.'); toastTimer = 7; }
+  if (game.rebuilt) { game.rebuilt = false; game.save(); toast('Dein Haus wurde umgebaut – alles, was aufgestellt oder verlegt war, liegt wieder im Inventar.'); toastTimer = 7; }
 });
 controls.addEventListener('unlock', () => { if (!uiMode) showPause(); });
 document.addEventListener('pointerlockerror', () => { if (!uiMode) showPause(); });
@@ -286,4 +291,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // für Tests/Debugging
-window.game = { saves, savesUI, scene, camera, player, world, renderer, avatar, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };
+window.game = { saves, savesUI, game, actions, scene, camera, player, world, renderer, avatar, interaction, inventory, invUI, placement, shop, dialog, openInventory, closeInventory, openDialog, employee, guide, ask, openAsk, mirrors, plantshop };

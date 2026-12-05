@@ -142,7 +142,7 @@ Starten: `./serve.sh` → http://localhost:8080
 | #   | Inhalt | Status |
 |-----|--------|--------|
 | MP1 | Spielstände: wählen, neu (leeres Haus), umbenennen, löschen, Export/Import, Übernahme des alten Stands (`src/saves.js`, `src/savesui.js`) | ✅ fertig zum Testen |
-| MP2 | Umbau: Haus und Inventar getrennt, alle Änderungen als Aktionen (Voraussetzung fürs Synchronisieren) | offen |
+| MP2 | Umbau: Haus und Inventar getrennt (`src/savegame.js`), alle Änderungen als Aktionen (`src/actions.js`: buy, lay, place, move, remove) | ✅ fertig (keine sichtbare Änderung) |
 | MP3 | Verbindung + Figuren: Einladungslink, Beitreten mit Namen, sich laufen sehen | offen |
 | MP4 | Gemeinsames Haus: Stand beim Beitreten, Verlegen/Aufstellen synchron, Gast-Inventare, Sperren | offen |
 | MP5 | Robustheit: TURN-Notlösung, Verbindungsabbruch, Gastgeberin geht, Türen für Gäste | offen |

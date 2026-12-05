@@ -20,9 +20,9 @@ export function applyProduct(mesh, p) {
   s.productId = p.id;
   s.material = p.name;
 }
-export function restoreSurfaces(world, inventory) {
+export function restoreSurfaces(world, surfaces) {
   for (const m of world.surfaces) {
-    const id = inventory.surfaces[m.userData.surface.id];
+    const id = surfaces[m.userData.surface.id];
     if (id && byId[id]) applyProduct(m, byId[id]);
   }
 }
@@ -33,12 +33,14 @@ const verb = (p) => (p.kind === 'floor' ? 'Verlegt' : p.sub === 'Wandfarbe' ? 'G
 const modeVerb = (p) => (p.kind === 'floor' ? 'Verlegen' : p.kind === 'wall' ? (p.sub === 'Wandfarbe' ? 'Streichen' : 'Tapezieren') : 'Aufstellen');
 
 export class Interaction {
-  constructor(camera, world, ui, inventory, placement, hooks) {
+  // inventory: eigenes Inventar (nur lesen), actions: alle Änderungen (actions.js)
+  constructor(camera, world, ui, inventory, placement, actions, hooks) {
     this.camera = camera;
     this.world = world;
     this.ui = ui;
     this.inv = inventory;
     this.placement = placement;
+    this.actions = actions;
     this.hooks = hooks;           // { openInventory(opts), toast(text) }
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 9;
@@ -78,8 +80,8 @@ export class Interaction {
     const m = this.mode;
     if (m?.type === 'place') {
       if (!this.pose?.ok) { this.hooks.toast(this.pose?.reason || 'Hier geht das nicht.'); return; }
-      const o = this.placement.place(this.pose, m.key);
-      if (!o) { this.exitMode(); return; }
+      const r = this.actions.dispatch({ type: 'place', rec: this.placement.newRecord(m.key, this.placement.poseFields(this.pose)) });
+      if (!r.ok) { this.hooks.toast(r.reason); this.exitMode(); return; }
       const left = this.inv.count(m.key);
       this.hooks.toast(left > 0 ? `Aufgestellt! Noch ${left} Stück im Inventar.` : 'Aufgestellt!');
       if (left <= 0) this.exitMode(); else this.updatePanel();
@@ -87,7 +89,8 @@ export class Interaction {
     }
     if (m?.type === 'move') {
       if (!this.pose?.ok) { this.hooks.toast(this.pose?.reason || 'Hier geht das nicht.'); return; }
-      this.placement.move(m.obj, this.pose);
+      const r = this.actions.dispatch({ type: 'move', uid: m.obj.userData.placed.uid, fields: this.placement.poseFields(this.pose) });
+      if (!r.ok) { this.hooks.toast(r.reason); this.exitMode(); return; }
       this.mode = null;
       this.placement.clearGhost();
       this.updatePanel();
@@ -134,7 +137,7 @@ export class Interaction {
 
   putAway() {
     const o = this.mode.obj;
-    const n = this.placement.removeObject(o, true);
+    const n = this.actions.dispatch({ type: 'remove', uid: o.userData.placed.uid }).count || 0;
     this.mode = null;
     this.placement.clearGhost();
     this.hooks.toast(n > 1 ? `Zurück ins Inventar gelegt (mit ${n - 1} Teil${n > 2 ? 'en' : ''}, das darauf stand).` : 'Zurück ins Inventar gelegt.');
@@ -144,11 +147,10 @@ export class Interaction {
   layHere(mesh, p) {
     const s = mesh.userData.surface;
     if (s.productId === p.id) { this.hooks.toast('Das liegt hier schon.'); return false; }
-    if (!this.inv.use(p.id, 1)) { this.hooks.toast(`Kein „${p.name}“ mehr übrig.`); this.exitMode(); return false; }
+    if (this.inv.count(p.id) < 1) { this.hooks.toast(`Kein „${p.name}“ mehr übrig.`); this.exitMode(); return false; }
     this.clearPreview();
-    applyProduct(mesh, p);
-    this.inv.surfaces[s.id] = p.id;
-    this.inv.save();
+    const r = this.actions.dispatch({ type: 'lay', surface: s.id, product: p.id });
+    if (!r.ok) { this.hooks.toast(r.reason); return false; }
     const left = this.inv.count(p.id);
     if (left > 0) this.hooks.toast(`${verb(p)}! Reicht noch für ${unitText(p.kind, left)}.`);
     else { this.hooks.toast(`${verb(p)}! „${p.name}“ ist aufgebraucht – Nachschub gibt es im Baumarkt.`); this.exitMode(); }

@@ -1,6 +1,6 @@
 // Einkaufen im Möbelhaus: Artikel anvisieren, Produktfenster (Farbe + Menge wählen) → ins Inventar.
 import * as THREE from 'three';
-import { coverageText } from './products.js';
+import { coverageText, keyOf } from './products.js';
 import { thumbOf, displayName, packText, unitText } from './inventory.js';
 import { objectThumb } from './objects.js';
 import { SLAB, UP } from './store.js';
@@ -66,8 +66,10 @@ export class Shop {
 
 // ---------------------------------------------------------------- Produktfenster
 export class ProductDialog {
-  constructor(inventory, toast) {
+  // inventory: eigenes Inventar (nur lesen), actions: Mitnehmen läuft als Aktion
+  constructor(inventory, actions, toast) {
     this.inv = inventory;
+    this.actions = actions;
     this.toast = toast;
     this.el = document.getElementById('dialog');
     this.img = document.getElementById('dlg-img');
@@ -152,7 +154,7 @@ export class ProductDialog {
 
   take() {
     const p = this.p;
-    this.inv.addPacks(p, this.variant, this.n);
+    this.actions.dispatch({ type: 'buy', key: keyOf(p, this.variant?.id), units: p.kind === 'object' ? this.n : this.n * p.perPack });
     this.toast(`${p.kind === 'object' ? `${this.n}× ` : ''}${displayName(p, this.variant)}${p.kind !== 'object' ? ` (${packText(p, this.n * p.perPack)})` : ''} ins Inventar gelegt!`);
     this.onClose?.();
   }

@@ -79,9 +79,9 @@ function rectsOverlap(a, b) {
 }
 
 export class Placement {
-  constructor(world, inventory, hooks) {
+  constructor(world, house, hooks) {
     this.world = world;
-    this.inv = inventory;
+    this.house = house;   // { surfaces, placed } aus dem Spielstand
     this.hooks = hooks;   // { onMirror(reflector), scene }
     this.group = new THREE.Group();
     world.houseGroup.add(this.group);
@@ -92,7 +92,7 @@ export class Placement {
 
   // ------------------------------------------------------------ Laden / Erzeugen
   restore() {
-    const list = [...this.inv.placed], done = new Set();
+    const list = [...this.house.placed], done = new Set();
     for (let guard = 0; list.length && guard < 5000; guard++) {
       const i = list.findIndex((o) => !o.parent || done.has(o.parent));
       if (i < 0) break;
@@ -475,49 +475,53 @@ export class Placement {
     this.tintGhost(pose.ok);
   }
 
-  place(pose, key) {
-    if (!this.inv.use(key, 1)) return null;
-    const rec = { uid: `o${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, key, parent: null, w: pose.opts.width, top: pose.opts.top };
-    this.applyPose(rec, pose);
-    this.inv.placed.push(rec);
-    this.inv.save();
+  // Pose (aus computePose, mit Objekten der Szene) → reine Daten, die sich speichern und verschicken lassen
+  poseFields(pose) {
+    const f = { parent: null, ry: pose.ry, lamp: pose.lamp || null };
+    if (pose.parent) {
+      const local = pose.parent.worldToLocal(pose.pos.clone());
+      f.parent = pose.parent.userData.placed.uid;
+      f.x = local.x; f.y = local.y; f.z = local.z;
+      f.ry = pose.ry - worldYaw(pose.parent);
+    } else {
+      f.x = pose.pos.x; f.y = pose.pos.y; f.z = pose.pos.z;
+    }
+    if (pose.opts.width !== undefined) { f.w = pose.opts.width; f.top = pose.opts.top; }
+    if (pose.opts.depth !== undefined) f.depth = pose.opts.depth;
+    if (pose.door) f.opening = pose.opening;
+    return f;
+  }
+  newRecord(key, fields) {
+    const rec = { uid: `o${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`, key, parent: null, w: undefined, top: undefined };
+    applyFields(rec, fields);
+    return rec;
+  }
+
+  // Objekt ins Haus aufnehmen und aufbauen (rec aus newRecord); null, wenn es nicht geht
+  add(rec) {
+    if (!parseKey(rec.key) || this.objects.has(rec.uid) || (rec.parent && !this.objects.has(rec.parent))) return null;
+    this.house.placed.push(rec);
     return this.spawn(rec);
   }
 
-  applyPose(rec, pose) {
-    if (pose.parent) {
-      const local = pose.parent.worldToLocal(pose.pos.clone());
-      rec.parent = pose.parent.userData.placed.uid;
-      rec.x = local.x; rec.y = local.y; rec.z = local.z;
-      rec.ry = pose.ry - worldYaw(pose.parent);
-    } else {
-      rec.parent = null;
-      rec.x = pose.pos.x; rec.y = pose.pos.y; rec.z = pose.pos.z;
-      rec.ry = pose.ry;
-    }
-    if (pose.opts.width !== undefined) { rec.w = pose.opts.width; rec.top = pose.opts.top; }
-    if (pose.opts.depth !== undefined) rec.depth = pose.opts.depth;
-    if (pose.door) rec.opening = pose.opening;
-    rec.lamp = pose.lamp || undefined;
-  }
-
-  // Verschieben abschließen
-  move(o, pose) {
+  // Verschieben abschließen; fields aus poseFields
+  moveTo(uid, fields) {
+    const o = this.objects.get(uid);
+    if (!o || (fields.parent && (!this.objects.has(fields.parent) || isInside(this.objects.get(fields.parent), o)))) return null;
     const rec = o.userData.placed;
-    const sizeChanged = pose.opts.width !== undefined && (pose.opts.width !== rec.w || pose.opts.top !== rec.top || (pose.opts.depth ?? rec.depth) !== rec.depth);
+    const sizeChanged = 'w' in fields && (fields.w !== rec.w || fields.top !== rec.top || (fields.depth ?? rec.depth) !== rec.depth);
     if (rec.opening) this.frameOf(rec.opening, true);
     if (rec.lamp) this.hangLamp(rec.lamp, null);
-    this.applyPose(rec, pose);
+    applyFields(rec, fields);
     this.removeCollider(o);
     if (sizeChanged) {
       // Gardinen/Stangen mit neuer Breite neu bauen; Vorhänge an der Stange passen sich an
-      this.removeObject(o, false);
+      this.despawn(o);
       const n = this.spawn(rec);
-      for (const child of this.inv.placed.filter((r) => r.parent === rec.uid)) {
+      for (const child of this.house.placed.filter((r) => r.parent === rec.uid)) {
         if (parseKey(child.key).p?.place === 'curtain') { child.w = rec.w; child.top = rec.top; }
         this.spawn(child);
       }
-      this.inv.save();
       return n;
     }
     const parent = rec.parent ? this.objects.get(rec.parent) : this.group;
@@ -529,27 +533,44 @@ export class Placement {
     this.addCollider(o);
     if (rec.opening) this.frameOf(rec.opening, false);
     if (rec.lamp) this.hangLamp(rec.lamp, o);
-    this.inv.save();
     return o;
   }
 
-  // Objekt (und alles, was darauf steht) entfernen; optional zurück ins Inventar
-  removeObject(o, toInventory = true) {
+  // Objekt (und alles, was darauf steht) aus dem Haus nehmen; liefert die entfernten Datensätze
+  remove(uid) {
+    const o = this.objects.get(uid);
+    if (!o) return [];
+    const recs = this.despawn(o);
+    const gone = new Set(recs);
+    this.house.placed = this.house.placed.filter((r) => !gone.has(r));
+    return recs;
+  }
+
+  // nur aus der Szene nehmen (die Datensätze bleiben im Haus)
+  despawn(o) {
     const recs = [];
-    o.traverse((c) => { if (c.userData && c.userData.placed) recs.push(c); });
-    for (const c of recs) {
+    o.traverse((c) => {
+      if (!c.userData?.placed) return;
       const rec = c.userData.placed;
+      recs.push(rec);
       this.removeCollider(c);
       if (rec.opening) this.frameOf(rec.opening, true);
       if (rec.lamp) this.hangLamp(rec.lamp, null);
       this.objects.delete(rec.uid);
-      const i = this.inv.placed.indexOf(rec);
-      if (toInventory) { if (i >= 0) this.inv.placed.splice(i, 1); this.inv.give(rec.key, 1); }
-    }
+    });
     o.removeFromParent();
-    this.inv.save();
-    return recs.length;
+    return recs;
   }
+}
+
+function applyFields(rec, f) {
+  rec.parent = f.parent || null;
+  rec.x = f.x; rec.y = f.y; rec.z = f.z;
+  rec.ry = f.ry;
+  if ('w' in f) { rec.w = f.w; rec.top = f.top; }
+  if ('depth' in f) rec.depth = f.depth;
+  if ('opening' in f) rec.opening = f.opening;
+  rec.lamp = f.lamp || undefined;
 }
 
 function isInside(obj, ancestor) {
