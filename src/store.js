@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PRODUCTS, coverageText } from './products.js';
 import { createObject } from './objects.js';
-import { buildShowroom } from './showroom.js';
+import { buildUpstairs } from './upstairs.js';
 import { buildHall, colorize, canvasTex, wrapText } from './storehall.js';
 import { planks } from './patterns.js';
 import { buildFacade } from './storefacade.js';
@@ -151,7 +151,7 @@ export function buildStore(ctx) {
 
   // ------------------------------------------------------------ Treppe ins Obergeschoss
   buildStairs();
-  hangSign((STAIR.x0 + STAIR.x1) / 2 - 0.3, 3.45, STAIR.z0 - 1.2, '1. OG  ↑', 'Wohnen · Schlafen · Bad · Pflanzen', false);
+  hangSign((STAIR.x0 + STAIR.x1) / 2 - 0.3, 3.45, STAIR.z0 - 1.2, '1. OG  ↑', 'Möbel · Sofas · Betten · Bad · Küche', false);
 
   // zweiseitiges Hängeschild in Markenfarbe
   function hangSign(x, y, z, title, subtitle, small) {
@@ -299,10 +299,11 @@ export function buildStore(ctx) {
   // ------------------------------------------------------------ Obergeschoss: Wohnräume (showroom.js)
   // Flur in der Mitte (dort kommt die Treppe an), davor und dahinter abgetrennte Räume mit großem Durchgang
   const area = { x0: S.x0 + T0, x1: S.x1 - T0, z0: S.z0 + T0, z1: S.z1 - T0 };
-  const showroom = buildShowroom({ group: ogGroup, pick, colliders, register, queue, base: UP, brand: BRAND, area, stair: STAIR, height: OG_H });
-  console.info('Wohnräume:', JSON.stringify(showroom));
+  const upstairs = buildUpstairs({ group: ogGroup, pick, colliders, register, queue, base: UP, brand: BRAND, area, stair: STAIR, height: OG_H });
+  const showroom = upstairs.stats;
+  console.info('Obergeschoss:', JSON.stringify(showroom));
   // Schild oben an der Treppe
-  hangSign(STAIR.x0 - 2.6, UP + 2.55, STAIR.z1 + 0.9, 'Wohnwelten', 'Wohnen · Schlafen · Essen · Bad · Pflanzen', true);
+  hangSign(STAIR.x0 - 2.6, UP + 2.55, STAIR.z1 + 0.9, 'Möbel', 'Kojen · Kommoden · Tische · Stühle · Bad', true);
 
   // ------------------------------------------------------------ Standplätze prüfen: liegt einer in einem Hindernis, rückt er zur nächsten freien Stelle
   {
@@ -331,6 +332,7 @@ export function buildStore(ctx) {
 
   // ------------------------------------------------------------ Laufzeit
   let atlasTimer = 0;
+  const _dir = new V3();
   const inside = (x, z) => x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1;
   function update(dt, camera, playerPos) {
     // Texturen nach und nach erzeugen; schneller, wenn man in der Nähe ist
@@ -339,13 +341,22 @@ export function buildStore(ctx) {
     const budget = inside(playerPos.x, playerPos.z) ? 16 : near ? 10 : 3, t0 = performance.now();
     while (queue.length && performance.now() - t0 < budget) queue.shift()();
     atlasTimer -= dt;
-    if (atlasTimer <= 0) { hall.flush(); atlasTimer = 0.5; }
+    if (atlasTimer <= 0) { hall.flush(); upstairs.flush(); atlasTimer = 0.5; }
     const c = camera.position, d = Math.hypot(c.x - MXC, c.z - MZC);
     group.visible = d < 160;
     // durchs Treppenloch sieht man das andere Geschoss; von außen nur das Erdgeschoss (durch die Schaufenster)
-    const hole = c.x > STAIR.x0 - 8 && c.x < STAIR.x1 + 8 && c.z > STAIR.z0 - 8 && c.z < STAIR.z1 + 8;
+    // (oben nur direkt am Treppenloch oder mit Blick dorthin, sonst wird unnötig das ganze Erdgeschoss mitgezeichnet)
+    const nearHole = (m) => c.x > STAIR.x0 - m && c.x < STAIR.x1 + m && c.z > STAIR.z0 - m && c.z < STAIR.z1 + m;
+    let hole = nearHole(c.y > SLAB ? 1.0 : 6);
+    if (!hole && c.y > SLAB && nearHole(5)) {
+      camera.getWorldDirection(_dir);
+      const hx = (STAIR.x0 + STAIR.x1) / 2 - c.x, hz = (STAIR.z0 + STAIR.z1) / 2 - c.z, hl = Math.hypot(hx, hz) || 1;
+      hole = (_dir.x * hx + _dir.z * hz) / hl > 0.35 || _dir.y < -0.5;
+    }
     const ins = inside(c.x, c.z);
     egGroup.visible = ins ? c.y < SLAB + 0.3 || hole : d < 75;
+    if (egGroup.visible) hall.cull(c);
+    if (ins) upstairs.cull(c);
     ogGroup.visible = ins && (c.y > SLAB - 0.3 || hole);
   }
 
@@ -354,7 +365,7 @@ export function buildStore(ctx) {
     pick, inside, update, queue, where, desk: DESK, group, bounds: S, showroom,
     // Spiegelflächen an der Spiegelwand (mesh.name === 'mirrorSurface'): main.js macht daraus echte Spiegel
     mirrorSurfaces: hall.mirrorSurfaces,
-    placeAt: (x, z, y = 0) => (inside(x, z) ? (y > 2.5 ? 'Möbelhaus Heimelig · 1. OG Wohnwelten' : 'Möbelhaus Heimelig') : null),
+    placeAt: (x, z, y = 0) => (inside(x, z) ? (y > 2.5 ? 'Möbelhaus Heimelig · 1. OG Möbel' : 'Möbelhaus Heimelig') : null),
     // für die Wegbeschreibung: Geschosse und Treppe
     floors: [{ y: 0.05, blocked: [] }, { y: UP, blocked: [[STAIR.x0 - 0.1, STAIR.z0 - 0.1, STAIR.x1 + 0.1, STAIR.z1 - 0.05]] }],
     stairs: {

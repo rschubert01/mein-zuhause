@@ -41,7 +41,9 @@ const bySub = (a, b) => a.sub.localeCompare(b.sub) || a.name.localeCompare(b.nam
 export function buildHall(ctx) {
   const { group, pick, colliders, register, queue, brand, S, T0, L } = ctx;
   const X0 = S.x0 + T0, X1 = S.x1 - T0, Z0 = S.z0 + T0, Z1 = S.z1 - T0;
-  const kit = createKit({ group, pick, colliders, register, queue, brand, base: 0, ceil: SLAB_Y, seed: 11 });
+  // Sichtweite je Abteilung: kleine Ware früher ausblenden als große (Bilder, Teppiche)
+  const farOf = (z) => ({ bilder: 30, teppich: 30 }[z] ?? 20);
+  const kit = createKit({ group, pick, colliders, register, queue, brand, base: 0, ceil: SLAB_Y, seed: 11, farOf });
   const { vbox, collide, R } = kit;
   const mirrorSurfaces = [];
   const stats = {};
@@ -133,11 +135,13 @@ export function buildHall(ctx) {
     let rest = kit.fillLanes(lanes, items, { zone: 'textil', place: placeOf, detail: (ln) => `Seitengang ${aisleOf.get(ln) + 1} vorn links, ${ln.y > 1.3 ? 'oben' : ln.y < 0.5 ? 'unten' : 'auf Augenhöhe'}`, variants: 4, onPlace: (p, ln) => placed.set(p, aisleOf.get(ln)) });
     // große Bodenstücke (Bodenvasen, große Pflanzen, Poufs) auf Podesten vor den Gondelköpfen am Gang vorn
     rest = [...rest, ...bigFloor];
-    for (const k of built) {
+    for (const k of [0, 1, 2, 3]) {
       const g = gx(k);
       podium(g.x0 - 0.2, za - 1.05, g.x1 + 0.2, za - 0.15);
       rest = kit.floorRow(new Run(new V3(g.x0 - 0.15, 0, za - 1.0), new V3(g.x1 + 0.15, 0, za - 1.0), new V3(0, 0, -1), { y: 0.14 }), rest, { zone: 'textil', place: placeOf(rest[0] || {}), detail: () => 'vorn am Gondelkopf', copies: 1, gap: 0.08, maxD: 0.9 });
     }
+    // was auf keinem Podest Platz hat (sehr große Pflanzen): vorn am Hauptgang neben dem Eingangsbereich
+    if (rest.length) rest = kit.floorRow(new Run(new V3(EG.ENTRY[0] + 0.2, 0, EG.MA0 - 0.1), new V3(141.0, 0, EG.MA0 - 0.1), new V3(0, 0, -1)), rest, { zone: 'textil', place: 'Pflanzen & Körbe · am Hauptgang', detail: () => 'vorn am Hauptgang, links vom Eingang', copies: 1, gap: 0.15, maxD: 1.6 });
     stats.textilMissing = rest.length;
     // Hängepflanzen über dem Gang
     hangPlants.forEach((p, i) => {
@@ -624,6 +628,6 @@ export function buildHall(ctx) {
   Object.assign(stats, { shown: ks.shown, regs: ks.regs, missing: ks.missing, bakedDraws: ks.bakedDraws, zones: ks.zones });
   return {
     stats, mirrorSurfaces,
-    flush: kit.flush,
+    flush: kit.flush, cull: kit.cull,
   };
 }
